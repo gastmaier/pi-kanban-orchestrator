@@ -16,13 +16,25 @@ import { type Filter, type Item, rankOf, shows, stageOf } from "./items.ts";
 const FRESH_MS = 5 * 60_000;
 const READ = ["sources"] as const;
 
+/** What to do with an item, by what it is and whose. */
+function task(item: Item): string {
+	if (!item.pull)
+		return "Find the cause and fix it, in a clone of the repository (look in ~/work first), in a git worktree on a branch of its own.";
+	if (!item.mine) return "Review it and report your findings. Don't post to GitHub.";
+	return "This is my pull request. Read its review comments, inline ones too, and its checks, and report what is left to do. Change nothing yet.";
+}
+
 /** What the person is offered to tell a card's agent. The item's address goes before it: the card is found by that. */
-const assignment = (item: Item) =>
-	`${item.pull ? "Pull request" : "Issue"}: ${item.title}\n\n` +
-	`Work on it in a clone of ${item.repo} (look in ~/work first), in a git worktree on a branch of its own. ` +
-	(item.pull && !item.mine
-		? "Review it and report your findings here; don't post to GitHub."
-		: "When done, say what you changed. Push or open a pull request only when asked.");
+const assignment = (item: Item) => {
+	const [owner = ""] = item.repo.split("/");
+	return (
+		`${item.pull ? "Pull request" : "Issue"} ${item.repo}#${item.number}: ${item.title}\n\n${task(item)}\n\n` +
+		`Read it with curl from the REST API at \`git config kanbanestrator.${owner}.api\` (else \`git config kanbanestrator.api\`); ` +
+		"no token is needed.\n\n" +
+		"End by closing the card: `finish` with your report as the summary, or `ready` if you committed in the card's worktree. " +
+		"If something stops you or a decision is mine, ask. Push or open a pull request only when asked."
+	);
+};
 
 export type GitHubItems = {
 	/** The filters, and what went wrong. */
