@@ -16,7 +16,6 @@ import {
 	useNarrowViewport,
 	usePageSlot,
 } from "@earendil-works/pi-roam/v1/web";
-import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
 import { SessionFrame } from "@earendil-works/pi-roam/v1/web/coding";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { Card, CardDetail, CardId, Entry } from "../../contract.ts";
@@ -26,6 +25,7 @@ import { itemOf } from "../../sources/items.ts";
 import styles from "../board.module.css";
 import type { BoardHeld } from "../board-hold.ts";
 import { ago, shownOf, useT } from "../card-state.ts";
+import { WithPanelActions } from "../panel-actions.tsx";
 import { Composer, useDraft } from "../parts/composer.tsx";
 import { FileList } from "../parts/pictures.tsx";
 import { Wide } from "../slots.ts";
@@ -142,20 +142,23 @@ export function CardPanel({ held, workspace, board, card: id, onClose, onOpen }:
 				)}
 		</>
 	);
-	// Widened, the session takes the panel whole: the card is one of its views, and the card's row goes in the title bar.
+	// Widened, the session takes the panel whole: the card is one of its views, and its buttons are in its header.
 	if (both && session !== null)
 		return (
 			<aside aria-label={card.title} className={styles.panel} data-wide="" data-panel={card.id}>
-				<TitleBarItem id="mitsuhiko.kanbanestrator.card">
-					<div className={styles.titleCard}>
-						{head}
-						<button aria-label={t("close")} className={styles.iconButton} onClick={onClose} type="button">
-							<CloseIcon />
-						</button>
-					</div>
-				</TitleBarItem>
 				<div className={styles.session}>
-					<SessionFrame key={session} session={session} />
+					<WithPanelActions
+						actions={
+							<>
+								{head}
+								<button aria-label={t("close")} className={styles.iconButton} onClick={onClose} type="button">
+									<CloseIcon />
+								</button>
+							</>
+						}
+					>
+						<SessionFrame key={session} session={session} />
+					</WithPanelActions>
 				</div>
 			</aside>
 		);

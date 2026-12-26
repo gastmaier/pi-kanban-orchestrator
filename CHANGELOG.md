@@ -3,7 +3,7 @@
 ### Added
 
 - In a card's session the card is a view beside the conversation, moved and sized as any other. A widened card is that
-  session, with the card's row in the title bar, and so is the orchestrator's row on a wide screen.
+  session, and the card's and the orchestrator's buttons are in their session's header instead of a row above it.
 - Choose the working directory of an agent started on an item.
 - A card about a pull request or issue shows it: state, branches, checks, review comments and description.
 - Delete a card for good, once nothing of it is on disk.

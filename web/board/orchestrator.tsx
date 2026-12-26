@@ -14,7 +14,6 @@ import {
 	useNarrowViewport,
 	usePageSlot,
 } from "@earendil-works/pi-roam/v1/web";
-import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
 import { SessionFrame } from "@earendil-works/pi-roam/v1/web/coding";
 import { useRef } from "react";
 import { isAbandoned, isDone, markOf } from "../../shared/cards.ts";
@@ -22,6 +21,7 @@ import styles from "../board.module.css";
 import type { BoardHeld } from "../board-hold.ts";
 import { byIdOf } from "../card/actions.tsx";
 import { useT } from "../card-state.ts";
+import { WithPanelActions } from "../panel-actions.tsx";
 import { Composer, type DraftNow, useDraft } from "../parts/composer.tsx";
 import { Wide } from "../slots.ts";
 
@@ -62,11 +62,10 @@ export function OrchestratorPanel({
 	const [wide, setWide] = usePageSlot(Wide);
 	const { session } = held.data.orchestrator;
 	const both = wide && !narrow;
-	const framed = !narrow && session !== null;
 	const head = (
 		<>
 				<SmartToyIcon />
-				<b className={framed ? undefined : styles.grow}>{t("orchestrator")}</b>
+				<b className={styles.grow}>{t("orchestrator")}</b>
 				<button
 					aria-label={t("guide")}
 					className={styles.iconButton}
@@ -99,19 +98,16 @@ export function OrchestratorPanel({
 			data-orchestrator=""
 			data-wide={both ? "" : undefined}
 		>
-			{framed ? (
-				// Its session has a header of its own: the panel's row goes in the window's title bar.
-				<TitleBarItem id="mitsuhiko.kanbanestrator.orchestrator">
-					<div className={styles.titleCard}>{head}</div>
-				</TitleBarItem>
-			) : (
-				<header className={styles.panelHead}>{head}</header>
-			)}
 			{session === null ? (
-				<First board={board} held={held} />
+				<>
+					<header className={styles.panelHead}>{head}</header>
+					<First board={board} held={held} />
+				</>
 			) : (
 				<div className={styles.session}>
-					<SessionFrame key={session} session={session} />
+					<WithPanelActions actions={head}>
+						<SessionFrame key={session} session={session} />
+					</WithPanelActions>
 				</div>
 			)}
 		</aside>

@@ -1661,11 +1661,18 @@ textarea.title:focus {
 	font: var(--semantic-typography-ui-secondary);
 }
 
-/* A card's row in the window's title bar. */
-.titleCard {
+/* A panel's buttons in its session's header, which already names it. */
+.headerActions {
 	display: flex;
 	align-items: center;
 	gap: 0.5rem;
+}
+
+.headerActions > svg,
+.headerActions > b,
+.headerActions > .number,
+.headerActions > .grow {
+	display: none;
 }
 
 /* The card as a view of its agent's session. */
