@@ -3,7 +3,7 @@
 
 import { Button } from "@earendil-works/elanor-react";
 import type { ThingId, WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { ErrorLine, useAction, useThing } from "@earendil-works/pi-roam/v1/web";
+import { ErrorLine, RefreshIcon, useAction, useThing } from "@earendil-works/pi-roam/v1/web";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { type BoardId, BoardKind, type Card, type CardId, type Stage } from "../contract.ts";
 import { markOf } from "../shared/cards.ts";
@@ -187,6 +187,18 @@ export function useGitHub(
 	const name = (owner: string) => (owner === "" ? t("sourcesOthers") : owner);
 	// Nothing configured, or not yours to read: the board as it was.
 	const none = read === undefined || (snapshot !== null && snapshot.sources.length === 0);
+	// How old the answer is, beside the icon; in words for who hovers or listens.
+	const age =
+		snapshot === null
+			? ""
+			: now - snapshot.readAt < 60_000
+				? t("now")
+				: t("sourcesAgo", ago(snapshot.readAt, now, t));
+	const fetched = reading.pending
+		? t("sourcesReading")
+		: snapshot === null
+			? t("sourcesRefresh")
+			: t("sourcesUpdated", now - snapshot.readAt < 60_000 ? "" : ago(snapshot.readAt, now, t));
 	const controls = (
 		<div aria-label={t("sourcesFilters")} className={styles.filters} role="group">
 			<input
@@ -245,12 +257,17 @@ export function useGitHub(
 					</option>
 				))}
 			</select>
-			<Button disabled={reading.pending} hierarchy="tertiary" onClick={load}>
-				{reading.pending
-					? t("sourcesReading")
-					: snapshot === null
-						? t("sourcesRefresh")
-						: t("sourcesUpdated", now - snapshot.readAt < 60_000 ? "" : ago(snapshot.readAt, now, t))}
+			<Button
+				aria-label={fetched}
+				disabled={reading.pending}
+				hierarchy="tertiary"
+				onClick={load}
+				title={fetched}
+			>
+				<span className={styles.fetched}>
+					{reading.pending ? <span className={styles.spinner} /> : <RefreshIcon />}
+					{age}
+				</span>
 			</Button>
 		</div>
 	);

@@ -9,6 +9,7 @@ export const messages = boardPlugin.messages({
 		sourcesReading: "Fetching…",
 		sourcesRefresh: "Refresh",
 		sourcesUpdated: (when: string) => (when === "" ? "Fetched just now" : `Fetched ${when} ago`),
+		sourcesAgo: (when: string) => `${when} ago`,
 		sourcesSearch: "Filter by title or repository",
 		sourcesFilters: "Filters",
 		sourcesSource: "Source",

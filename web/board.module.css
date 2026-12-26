@@ -189,6 +189,17 @@
 	flex: none;
 }
 
+.fetched {
+	display: inline-flex;
+	gap: 0.25rem;
+	align-items: center;
+}
+
+.fetched svg {
+	inline-size: 1rem;
+	block-size: 1rem;
+}
+
 .badge {
 	padding: 0.125rem 0.5rem;
 	border-radius: 999px;
