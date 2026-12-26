@@ -1,7 +1,7 @@
 // What an aggregated board shows, and the rules that place it. No state of its own: a column says what the source says.
 // Data and pure functions only: the server and the page both import this.
 
-export const COLUMNS = ["needs", "ready", "review", "progress", "backlog"] as const;
+export const COLUMNS = ["needs", "agent", "ready", "review", "progress", "backlog"] as const;
 export type Column = (typeof COLUMNS)[number];
 
 export type Item = {
@@ -27,7 +27,9 @@ export type Item = {
 	readonly updatedAt: string;
 };
 
-export function columnOf(item: Item): Column {
+/** `agent`: what the card working on it says, when one does. */
+export function columnOf(item: Item, agent?: "needs" | "working"): Column {
+	if (agent !== undefined) return agent === "needs" ? "needs" : "agent";
 	if (item.asked && !item.mine) return "needs";
 	if (!item.pull) return "backlog";
 	if (item.mine && item.decision === "changes") return "needs";

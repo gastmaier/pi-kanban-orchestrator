@@ -90,6 +90,9 @@ columns say what GitHub says. Make one in a project (**Sources board**). It read
 owner that has an `api` in the machine's git config (see above); `kanbanestrator.api` covers all other owners. It reads
 again every five minutes while open. Only Editors may see it, as it reads with the machine's tokens.
 
+**Start** on an item makes a card on the same project's Board and starts it: the orchestrator, sessions and card states
+are that board's. While the card is open, the item shows under **Agent working** or **Needs you**.
+
 ## For agents
 
 `mitsuhiko__kanbanestrator__board`, for every session at or below a place with a board:

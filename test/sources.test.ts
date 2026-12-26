@@ -30,6 +30,8 @@ const item: Item = {
 describe("sources", () => {
 	it("places an item by what its source says", () => {
 		assert.equal(columnOf(item), "review");
+		assert.equal(columnOf(item, "working"), "agent");
+		assert.equal(columnOf(item, "needs"), "needs");
 		assert.equal(columnOf({ ...item, decision: "approved" }), "ready");
 		assert.equal(columnOf({ ...item, decision: "changes" }), "needs");
 		assert.equal(columnOf({ ...item, draft: true }), "progress");

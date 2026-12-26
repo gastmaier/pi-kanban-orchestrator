@@ -1,17 +1,60 @@
 // Reads the sources on the machine the board's workspace works on.
 
-import { epochNow, type FacetHost, invalid, type PiRoamPrincipal } from "@earendil-works/pi-roam/v1";
+import {
+	epochNow,
+	eq,
+	type FacetHost,
+	invalid,
+	json,
+	method,
+	obj,
+	type PiRoamPrincipal,
+	queries,
+	query,
+	str,
+} from "@earendil-works/pi-roam/v1";
 import { ServerRuntime, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections } from "@earendil-works/pi-roam/v1/server/environments";
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
 import { messages } from "../messages.ts";
+import { boardPlugin } from "../plugin.ts";
 import { runOn } from "../server/machine.ts";
 import { collect } from "./collect.ts";
-import { SourcesKind } from "./contract.ts";
-import { SourcesStore, serveSourcesStore } from "./store.ts";
+import { Snapshot, SourcesKind } from "./contract.ts";
+
+const Row = obj({ thing: str(), body: Snapshot });
+
+const SourcesStore = boardPlugin.local("sources-store", {
+	version: 1,
+	params: {},
+	members: {
+		rows: queries(Row, { one: obj({ thing: str() }) }),
+		put: method(Row),
+	},
+});
+
+const Snapshots = boardPlugin.table("source-snapshots", {
+	version: 1,
+	columns: { thing: str(), body: json(Snapshot, { version: 1 }) },
+	key: ["thing"],
+});
+
+function serveStore(host: FacetHost<PiRoamPrincipal>): void {
+	host.serve(SourcesStore, (_params, self) => {
+		const snapshots = self.table(Snapshots);
+		return {
+			rows: self.queries(
+				snapshots,
+				{ map: (row) => row, reads: ["thing", "body"] },
+				{ one: ({ thing }: { thing: string }) => query(Snapshots).where((row) => eq(row.thing, thing)) },
+			),
+			put: (row, ctx) => self.tx(async (tx) => void tx.put(snapshots, row), ctx),
+		};
+	});
+}
 
 export function serveSources(host: FacetHost<PiRoamPrincipal>): void {
-	serveSourcesStore(host);
+	serveStore(host);
 	thingServer(host, SourcesKind, {
 		implement: ({ thing, workspace, self }) => {
 			const store = self.get(SourcesStore, {});

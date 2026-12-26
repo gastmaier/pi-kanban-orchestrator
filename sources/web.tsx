@@ -2,11 +2,23 @@
 // The last answer shows at once; an old one is read again in the background.
 
 import { Button } from "@earendil-works/elanor-react";
-import { ErrorLine, type MakeProps, type ThingViewProps, useAction, useMakeState } from "@earendil-works/pi-roam/v1/web";
-import { useEffect, useState } from "react";
+import {
+	ErrorLine,
+	type MakeProps,
+	SmartToyIcon,
+	type ThingViewProps,
+	useAction,
+	useLinks,
+	useMakeState,
+	useThings,
+} from "@earendil-works/pi-roam/v1/web";
+import { type ReactNode, useEffect, useState } from "react";
+import { BoardApp, BoardKind, type Card } from "../contract.ts";
+import { markOf } from "../shared/cards.ts";
+import { useBoard } from "../web/board-hold.ts";
 import styles from "../web/board.module.css";
 import { useNow } from "../web/app/me.ts";
-import { ago, useT } from "../web/card-state.ts";
+import { ago, shownOf, useT } from "../web/card-state.ts";
 import type { SourcesKind } from "./contract.ts";
 import { type Column, COLUMNS, columnOf, type Filter, type Item, shows } from "./items.ts";
 
@@ -18,6 +30,7 @@ const FRESH_MS = 5 * 60_000;
 /** The dot of each column, in the colours the other board gives its stages. */
 const DOT: Record<Column, string> = {
 	needs: "working",
+	agent: "working",
 	ready: "done",
 	review: "review",
 	progress: "working",
@@ -30,8 +43,51 @@ export function SourcesMake({ onState }: MakeProps<Record<string, never>>) {
 	return <p>{t("sourcesHelp")}</p>;
 }
 
-export function SourcesBoard({ held }: ThingViewProps<typeof SourcesKind, typeof SOURCES_READ>) {
+/** What a card's agent is told besides the item's address, which comes first: it is how the card is found again. */
+const assignment = (item: Item) =>
+	`${item.url}\n\n${item.pull ? "Pull request" : "Issue"}: ${item.title}\n\n` +
+	`Work on it in a clone of ${item.repo} (look in ~/work first), in a git worktree on a branch of its own. ` +
+	(item.pull && !item.mine
+		? "Review it and report your findings here; don't post to GitHub."
+		: "When done, say what you changed. Push or open a pull request only when asked.");
+
+/** The workspace's own board, whose agents work on items. */
+function useAgents(workspace: ThingViewProps<typeof SourcesKind, typeof SOURCES_READ>["workspace"]) {
+	const things = useThings(workspace, { kind: BoardKind, from: "here" });
+	const thing = things.kind === "ready" ? things.rows[0]?.thing : undefined;
+	const hold = useBoard(workspace, thing);
+	return hold.kind === "ready" && thing !== undefined ? { thing, held: hold.held } : undefined;
+}
+
+export function SourcesBoard({ workspace, held }: ThingViewProps<typeof SourcesKind, typeof SOURCES_READ>) {
 	const t = useT();
+	const links = useLinks();
+	const board = useAgents(workspace);
+	const write = board?.held.can.write;
+	const cards = board?.held.data.cards ?? [];
+	const byId = new Map(cards.map((card) => [card.id, card]));
+	const starting = useAction(board?.held);
+	const onBoard = (piece: string[]) =>
+		board === undefined
+			? undefined
+			: links.href({ kind: "thing", workspace, thing: board.thing }, { kind: "app", app: BoardApp, piece });
+	// The card at work on an item: its description starts with the item's address.
+	const cardOf = (item: Item) =>
+		cards.find(
+			(card) => !card.archived && card.stage !== "done" && `${card.excerpt} `.startsWith(`${item.url} `),
+		);
+	const agentOf = (card: Card | undefined) => {
+		if (card === undefined) return undefined;
+		const mark = markOf(card, byId);
+		return ["failed", "asking", "stalled", "review"].includes(mark) ? "needs" : "working";
+	};
+	const start = (item: Item) => {
+		if (write === undefined) return;
+		const title = `${item.repo}#${item.number} ${item.title}`.slice(0, 200);
+		void starting.run((ctx) =>
+			write.create({ cards: [{ title, description: assignment(item), begin: "now" }] }, ctx),
+		);
+	};
 	const read = held.can.read;
 	const snapshot = held.data.snapshot;
 	const action = useAction(held);
@@ -68,6 +124,12 @@ export function SourcesBoard({ held }: ThingViewProps<typeof SourcesKind, typeof
 				<Button disabled={action.pending || read === undefined} hierarchy="secondary" onClick={load}>
 					{t("sourcesRefresh")}
 				</Button>
+				{board === undefined ? null : (
+					<a className={styles.lead} href={onBoard(["~orchestrator"])} style={{ textDecoration: "none" }}>
+						<SmartToyIcon />
+						{t("orchestrator")}
+					</a>
+				)}
 			</header>
 			<div className={styles.boardHead}>
 				<input
@@ -112,7 +174,8 @@ export function SourcesBoard({ held }: ThingViewProps<typeof SourcesKind, typeof
 					{t("sourcesAssigned")}
 				</label>
 			</div>
-			<ErrorLine text={action.error} />
+			<ErrorLine text={action.error ?? starting.error} />
+			{board === undefined ? <p className={styles.quiet}>{t("sourcesNoBoard")}</p> : null}
 			{snapshot?.sources
 				.filter((source) => source.error !== "" || source.more)
 				.map((source) => (
@@ -122,7 +185,7 @@ export function SourcesBoard({ held }: ThingViewProps<typeof SourcesKind, typeof
 				))}
 			<div className={styles.columns}>
 				{COLUMNS.map((column) => {
-					const rows = items.filter((item) => columnOf(item) === column);
+					const rows = items.filter((item) => columnOf(item, agentOf(cardOf(item))) === column);
 					return (
 						<section aria-label={t(`column_${column}`)} className={styles.column} key={column}>
 							<h2>
@@ -131,9 +194,27 @@ export function SourcesBoard({ held }: ThingViewProps<typeof SourcesKind, typeof
 								<span className={styles.quiet}>{rows.length}</span>
 							</h2>
 							<div className={styles.cards}>
-								{rows.map((item) => (
-									<Tile item={item} key={item.url} now={now} />
-								))}
+								{rows.map((item) => {
+									const card = cardOf(item);
+									return (
+										<Tile item={item} key={item.url} now={now}>
+											{card !== undefined ? (
+												<a className={styles.link} href={onBoard(["~card", card.id])}>
+													#{card.number} {shownOf(card, byId, t).label ?? t("working")}
+												</a>
+											) : write === undefined ? null : (
+												<button
+													className={styles.quickStart}
+													disabled={starting.pending}
+													onClick={() => start(item)}
+													type="button"
+												>
+													{t("startShort")}
+												</button>
+											)}
+										</Tile>
+									);
+								})}
 								{rows.length === 0 && snapshot !== null ? <p className={styles.empty}>{t("sourcesEmpty")}</p> : null}
 							</div>
 						</section>
@@ -144,44 +225,41 @@ export function SourcesBoard({ held }: ThingViewProps<typeof SourcesKind, typeof
 	);
 }
 
-function Tile({ item, now }: { item: Item; now: number }) {
+function Tile({ item, now, children }: { item: Item; now: number; children: ReactNode }) {
 	const t = useT();
-	const [owner = "", repo = ""] = item.repo.split("/");
+	const marks = [
+		item.decision === "changes" && (["negative", "sourcesChanges"] as const),
+		item.asked && !item.mine && (item.direct ? (["warning", "sourcesAsked"] as const) : (["quiet", "sourcesAskedTeam"] as const)),
+		item.decision === "approved" && (["information", "sourcesApproved"] as const),
+	].filter((each) => each !== false);
 	return (
-		<a
-			className={styles.card}
-			href={item.url}
-			rel="noreferrer"
-			style={{ color: "inherit", textDecoration: "none", flex: "none" }}
-			target="_blank"
-		>
+		<article className={styles.card} style={{ cursor: "default", flex: "none" }}>
 			<div className={styles.cardHead}>
 				<span className={styles.number}>#{item.number}</span>
-				<span className={styles.cardTitle}>{item.title}</span>
+				<a
+					className={styles.cardTitle}
+					href={item.url}
+					rel="noreferrer"
+					style={{ color: "inherit", textDecoration: "none" }}
+					target="_blank"
+				>
+					{item.title}
+				</a>
 			</div>
 			<p className={styles.cardLine}>
-				{owner}/{repo} · {ago(Date.parse(item.updatedAt), now, t)}
+				{item.repo} · {ago(Date.parse(item.updatedAt), now, t)}
 			</p>
 			<div className={styles.cardFoot}>
-				{item.decision === "changes" ? (
-					<span className={styles.mark} data-tone="negative">
-						{t("sourcesChanges")}
+				{marks.map(([tone, key]) => (
+					<span className={styles.mark} data-tone={tone} key={key}>
+						{t(key)}
 					</span>
-				) : null}
-				{item.asked && !item.mine ? (
-					<span className={styles.mark} data-tone={item.direct ? "warning" : "quiet"}>
-						{t(item.direct ? "sourcesAsked" : "sourcesAskedTeam")}
-					</span>
-				) : null}
-				{item.decision === "approved" ? (
-					<span className={styles.mark} data-tone="information">
-						{t("sourcesApproved")}
-					</span>
-				) : null}
+				))}
 				{item.draft ? <span className={styles.label}>{t("sourcesDraft")}</span> : null}
 				{item.pull ? null : <span className={styles.label}>{t("sourcesIssue")}</span>}
 				{item.mine ? null : <span className={styles.label}>{item.author}</span>}
+				{children}
 			</div>
-		</a>
+		</article>
 	);
 }
