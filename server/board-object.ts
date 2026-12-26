@@ -63,7 +63,9 @@ import { readChanges, readTexts } from "./changes.ts";
 import { linesOf } from "./diff.ts";
 import { newJob } from "./engine.ts";
 import { BoardFiles, FileBox } from "./files.ts";
-import { readSources, SourcesStore } from "../sources/server.ts";
+import { readDetail } from "../sources/detail.ts";
+import { itemOf } from "../sources/items.ts";
+import { machineOf, readSources, SourcesStore } from "../sources/server.ts";
 import { type Place, repoOf, workState } from "./git.ts";
 import { runOn } from "./machine.ts";
 import { BoardStore, changeCard, firstInner, NO_ORCHESTRATOR, type StoredBoard, type StoredCard } from "./store.ts";
@@ -440,6 +442,15 @@ export function serveBoards(host: FacetHost<PiRoamPrincipal>): void {
 					);
 					await github.put({ thing: board, body }, ctx);
 					return null;
+				},
+				readItem: async ({ card }, ctx) => {
+					const url = itemOf((await cardNow(card, ctx)).inner.description) ?? no("errorCard");
+					const { location } = await boardNow(ctx);
+					const { run, cwd } = await machineOf(
+						{ things, keep: keep.value, runtime: runtime.value, workspace, folder: location },
+						ctx,
+					);
+					return readDetail(run, cwd, url);
 				},
 				atOnce: () => self.derive([boardRows], ([{ rows }]) => rows[0]?.atOnce ?? AT_ONCE),
 				cards: () =>

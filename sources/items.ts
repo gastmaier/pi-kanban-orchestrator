@@ -47,3 +47,12 @@ export function shows(item: Item, filter: Filter): boolean {
 	if (filter.role === "me") return item.mine || item.assigned || item.direct;
 	return filter.role === "all" || item.asked;
 }
+
+export const ITEM = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/(?:pull|issues)\/(\d+)$/;
+
+/** The pull request or issue a card is about: the address its description starts with. */
+export const itemOf = (text: string): string | undefined => {
+	const [first = ""] = text.trim().split(/\s/);
+	return ITEM.test(first) ? first : undefined;
+};
+

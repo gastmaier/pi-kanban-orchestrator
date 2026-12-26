@@ -1623,3 +1623,40 @@ textarea.title:focus {
 .prompt::backdrop {
 	background: rgb(0 0 0 / 40%);
 }
+
+.github {
+	display: flex;
+	flex-direction: column;
+	gap: 0.625rem;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.github h3,
+.github p {
+	margin: 0;
+}
+
+.github h3 {
+	font: var(--semantic-typography-ui-primary);
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+
+.gitThread {
+	padding-inline-start: 0.625rem;
+	border-inline-start: 2px solid var(--semantic-color-border-secondary);
+}
+
+.added {
+	color: var(--semantic-color-text-positive, var(--semantic-color-icon-positive));
+}
+
+.removedLines {
+	color: var(--semantic-color-text-negative);
+}
+
+.prompted > summary {
+	cursor: pointer;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}

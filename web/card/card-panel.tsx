@@ -20,6 +20,8 @@ import { SessionFrame } from "@earendil-works/pi-roam/v1/web/coding";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { Card, CardDetail, CardId, Entry } from "../../contract.ts";
 import { isAbandoned, isDone } from "../../shared/cards.ts";
+import { GitHubCard } from "../../sources/card.tsx";
+import { itemOf } from "../../sources/items.ts";
 import styles from "../board.module.css";
 import type { BoardHeld } from "../board-hold.ts";
 import { ago, shownOf, useT } from "../card-state.ts";
@@ -146,8 +148,17 @@ export function CardPanel({ held, workspace, board, card: id, onClose, onOpen }:
 						<ErrorLine text={action.error ?? error} />
 						<Title card={card} held={held} key={`title-${card.id}`} run={run} />
 						<ChangeLink board={board} card={card} held={held} workspace={workspace} />
+						{itemOf(card.excerpt) === undefined ? null : <GitHubCard card={card} held={held} key={`github-${card.id}`} />}
 						<Needs card={card} detail={detail} held={held} key={`needs-${card.id}`} run={run} />
-						<Words card={card} detail={detail} held={held} key={`words-${card.id}`} />
+						{itemOf(card.excerpt) === undefined ? (
+							<Words card={card} detail={detail} held={held} key={`words-${card.id}`} />
+						) : (
+							// The card is about its pull request: what the agent was told is one fold away.
+							<details className={styles.prompted}>
+								<summary>{t("sourcesPrompt")}</summary>
+								<Words card={card} detail={detail} held={held} key={`words-${card.id}`} />
+							</details>
+						)}
 						<Facts byId={byId} card={card} held={held} onOpen={onOpen} run={run} />
 						<Thread byId={byId} card={card} detail={detail} held={held} key={`thread-${card.id}`} />
 						{isDone(card) && held.can.write !== undefined ? (

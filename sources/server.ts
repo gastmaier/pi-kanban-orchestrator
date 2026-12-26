@@ -56,7 +56,8 @@ export function serveSourcesStore(host: FacetHost<PiRoamPrincipal>): void {
 	});
 }
 
-export async function readSources(
+/** Programs on the board's machine, and the folder they start in. */
+export async function machineOf(
 	at: {
 		readonly things: Reference<typeof Things>;
 		readonly keep: MachineKeep;
@@ -77,5 +78,10 @@ export async function readSources(
 	if (folder === null)
 		throw invalid("args", "kanbanestrator: no machine", { message: messages.message("sourcesNoMachine") });
 	const run = await runOn(at.things, at.keep, at.workspace, folder.machine as never, context);
-	return { ...(await collect(run, folder.folder)), readAt: epochNow() };
+	return { run, cwd: folder.folder };
+}
+
+export async function readSources(at: Parameters<typeof machineOf>[0], context: Context<PiRoamPrincipal>) {
+	const { run, cwd } = await machineOf(at, context);
+	return { ...(await collect(run, cwd)), readAt: epochNow() };
 }

@@ -22,6 +22,21 @@ export const messages = boardPlugin.messages({
 		sourcesMore: "More than could be shown; only the latest are here.",
 		sourcesPrompt: "What the agent is told",
 		sourcesIssue: "Issue",
+		openGitHub: "Open on GitHub",
+		itemState_open: "Open",
+		itemState_draft: "Draft",
+		itemState_merged: "Merged",
+		itemState_closed: "Closed",
+		itemSize: (commits: number, files: number) =>
+			`${commits} ${commits === 1 ? "commit" : "commits"} · ${files} ${files === 1 ? "file" : "files"}`,
+		itemChecks: (passed: number, failed: number, pending: number) =>
+			passed + failed + pending === 0
+				? "Checks: none that this token can see"
+				: `Checks: ${passed} passed, ${failed} failed${pending === 0 ? "" : `, ${pending} running`}`,
+		itemNoChecks: "Checks: this token may not read them",
+		itemThreads: (open: number, resolved: number) => `Review comments: ${open} open, ${resolved} resolved`,
+		itemOutdated: "outdated",
+		itemDescription: "Description",
 		sourcesDraft: "Draft",
 		sourcesApproved: "Approved",
 		sourcesChanges: "Changes requested",

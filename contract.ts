@@ -32,7 +32,7 @@ import {
 import { Location, LocationInput } from "@earendil-works/pi-roam/v1/harness";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { messages } from "./messages.ts";
-import { Snapshot } from "./sources/contract.ts";
+import { Detail, Snapshot } from "./sources/contract.ts";
 import { boardPlugin } from "./plugin.ts";
 
 // ---------------------------------------------------------------- columns
@@ -581,10 +581,14 @@ const BoardKindV5 = BoardKindV4.evolve(
 );
 
 /** Version 6: a card can be deleted once nothing of it is on disk. */
-export const BoardKind = BoardKindV5.evolve((e) =>
+const BoardKindV6 = BoardKindV5.evolve((e) =>
 	e
 		.addMethod("removeCard", obj(one), nul())
 		.changeTick("manage", { gives: ["read", "land", "archive", "setResponsible", "removeCard"] }),
+);
+/** Version 7: a card reads its own pull request or issue. */
+export const BoardKind = BoardKindV6.evolve((e) =>
+	e.addMethod("readItem", obj(one), Detail).changeTick("github", { gives: ["sources", "readSources", "readItem"] }),
 );
 export type BoardId = IdOf<typeof BoardKind>;
 export const BoardId = str<BoardId>();
