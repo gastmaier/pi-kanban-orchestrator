@@ -1218,16 +1218,23 @@ textarea.title:focus {
 		inset-block-start: -0.75rem;
 	}
 
-	/* Columns are cards to swipe through: one in the middle, its neighbours peeking in. */
+	/* The sides are each part's padding, not the board's: the columns scroll from edge to edge. */
 	.board {
-		overscroll-behavior-x: contain;
-		scroll-snap-type: x mandatory;
+		padding-inline: 0;
 	}
 
-	/* What is above the columns stays put while they are swiped. */
-	.board > :not(.columns) {
-		position: sticky;
-		inset-inline-start: 0;
+	.board > :not(.columns, dialog) {
+		padding-inline: 0.75rem;
+	}
+
+	/* Columns are cards to swipe through: one in the middle, its neighbours peeking in. */
+	.board .columns {
+		padding-inline: 0.75rem;
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scroll-padding-inline: 0.75rem;
+		scroll-snap-type: x mandatory;
+		scrollbar-width: none;
 	}
 
 	.board .column {
