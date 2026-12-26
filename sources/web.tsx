@@ -16,41 +16,40 @@ import { type Filter, type Item, rankOf, shows, stageOf } from "./items.ts";
 const FRESH_MS = 5 * 60_000;
 const READ = ["sources"] as const;
 
-/** How each kind of item is worked on, and how its card is left. */
+/** How each kind of item is worked on, and how its card is left. Written as a person asks: what to do. */
 function task(item: Item): string {
 	const api = `http://api.github.com.localhost/repos/${item.repo}`;
 	const clone = `a clone of http://git.github.com.localhost/${item.repo} (look in ~/work first)`;
 	const reviews =
-		`\`curl\` these, no token needed:\n` +
-		`- ${api}/pulls/${item.number} (the description and branches)\n` +
+		`- ${api}/pulls/${item.number} (description and branches)\n` +
 		`- ${api}/pulls/${item.number}/reviews\n` +
-		`- ${api}/pulls/${item.number}/comments (inline comments)\n` +
-		`- ${api}/issues/${item.number}/comments (the conversation)`;
+		`- ${api}/pulls/${item.number}/comments (review comments on lines)\n` +
+		`- ${api}/issues/${item.number}/comments (conversation)`;
 	const checks =
-		`the checks of its head commit: ${api}/commits/<sha>/check-runs, and ${api}/check-runs/<id>/annotations for each ` +
-		`that has annotations. If those answer 403, use ${api}/actions/runs?head_sha=<sha> and each run's /jobs`;
+		`- ${api}/commits/<head sha>/check-runs, and ${api}/check-runs/<id>/annotations for each run with annotations ` +
+		`(on a 403, use ${api}/actions/runs?head_sha=<head sha> and each run's /jobs)`;
 	if (!item.pull)
 		return (
-			`Read ${api}/issues/${item.number} and its /comments with \`curl\`, no token needed. Find the cause and fix it in ` +
-			`${clone}, in a git worktree on a branch of its own.\n\n` +
-			"Then offer the card with `ready`, saying what you changed. Push or open a pull request only when asked."
+			`Read ${api}/issues/${item.number} and its /comments with curl. Find the cause and fix it in ${clone}, in a git ` +
+			"worktree on a new branch, and commit the fix.\n\n" +
+			"Then offer the card with `ready`: say what you changed and where the worktree is. I will tell you when to " +
+			"`git push` and open the pull request."
 		);
 	if (!item.mine)
 		return (
-			`Read it and what was said about it: ${reviews}\n\n` +
-			"Review it and close the card with `finish`, your review as the summary. Don't post to GitHub."
+			`Review this pull request. Read it with curl:\n${reviews}\n${checks}\n\n` +
+			"Then close the card with `finish`, with your review as the summary, ready for me to submit."
 		);
 	return (
-		"This is my pull request: do the work on it. Resolve every review comment (apply its suggestions), every failing " +
-		"check and every annotation. A report without the changes is not done.\n\n" +
-		`Read the reviews and comments first: ${reviews}\n\nAnd ${checks}.\n\n` +
-		`Then, in ${clone}, check out the pull request's branch in a git worktree and make the changes. ` +
-		"Commit each as `git commit --fixup=<sha>` of the branch's commit it belongs to; a change that belongs to none " +
-		"gets a commit of its own. Don't squash, rebase or push.\n\n" +
-		"Then offer the card with `ready`: list each comment, failure and annotation with the fixup that resolves it, or why " +
-		"it can't or shouldn't be resolved, say what you could not read, and give the worktree's path. I will answer with " +
-		"`autosquash` (run `git rebase -i --autosquash` onto the merge base without an editor, and show the result), `push` " +
-		"(push the branch as it is, fixups included; after a squash use `--force-with-lease`), or other changes."
+		"Address the reviews of my pull request and make its checks pass: every review comment and suggestion, every " +
+		`failing check and every annotation.\n\nRead them with curl:\n${reviews}\n${checks}\n\n` +
+		`Make the changes in ${clone}, in a git worktree on the pull request's branch. Commit each change with ` +
+		"`git commit --fixup=<sha>`, naming the commit of the branch it belongs to; give a change that belongs to none a " +
+		"commit of its own. Keep the fixups separate for now.\n\n" +
+		"Then offer the card with `ready`: list each comment, failure and annotation with the commit that resolves it, or " +
+		"your reason to leave it, note anything you were unable to read, and give the worktree's path.\n\n" +
+		"I will reply `autosquash` (run `git rebase -i --autosquash` from the merge base, accepting the todo list, and show " +
+		"me the result), `git push` (push the branch; after an autosquash, with `--force-with-lease`), or with more changes."
 	);
 }
 
