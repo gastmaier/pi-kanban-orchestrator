@@ -59,7 +59,7 @@ Tell people where you are with \`${TOOLS}__progress\` when you start a new part.
 const IN_PLACE = "You work in the project's own folder, which others may use too. Touch only what this card needs.";
 
 function IN_WORKTREE(project: string): string {
-	return `You work in a git worktree of your own, on a branch of your own. Commit your work there as you go; the board merges it. Don't merge into the base branch, push or remove the worktree yourself. Leave the project's main checkout, ${project}, alone. If instructions such as AGENTS.md reach you from both folders, your worktree's copy counts.`;
+	return `You work in a git worktree of your own, on a branch of your own. Commit your work there as you go. Don't merge into the base branch, push or remove the worktree yourself. Leave the project's main checkout, ${project}, alone. If instructions such as AGENTS.md reach you from both folders, your worktree's copy counts.`;
 }
 
 /** The section in every request of a card's session. */
@@ -69,7 +69,7 @@ export function cardSection(card: Card, blockers: readonly Card[]): string {
 	if (isAbandoned(card)) return `${head} People abandoned the card: don't work on it any more.`;
 	switch (card.stage) {
 		case "done":
-			return `${head} The card is done${card.landed === null ? "" : ` and landed in ${card.landed.base} as ${card.landed.commit.slice(0, 10)}`}. Its worktree is gone and you are now in the project's main checkout. Answer questions here, but don't change files: put further work on a new card with \`${TOOLS}__create\`.`;
+			return `${head} The card is done. Its worktree is gone and you are now in the project's main checkout. Answer questions here, but don't change files: put further work on a new card with \`${TOOLS}__create\`.`;
 		case "review":
 			return `${head} You offered it for review. Unless you are asked for changes, leave the branch as it is. After changes, commit and use \`${TOOLS}__ready\` again.`;
 		case "working": {
@@ -82,16 +82,4 @@ export function cardSection(card: Card, blockers: readonly Card[]): string {
 	}
 }
 
-/** What an agent is told when landing hands the card back. */
-export function handedBack(why: "conflict" | "checks" | "dirty", base: string, text: string): string {
-	switch (why) {
-		case "conflict":
-			return `Landing stopped: ${text}\n\nMerge \`${base}\` into your branch, resolve the conflicts so that both changes keep working, test, commit, and use ready again.`;
-		case "checks":
-			return `Landing stopped because a check failed on the result merged with \`${base}\` (your branch now contains it):\n\n${text}\n\nFix it, commit, and use ready again.`;
-		case "dirty":
-			return `Landing stopped. ${text}\n\nCommit what belongs to the card, remove what doesn't, and use ready again.`;
-	}
-}
-
-export const REMINDER = `You stopped, but the card still says you are working. If you are finished, use \`${TOOLS}__ready\` (or \`${TOOLS}__finish\` if there is nothing to land). If you need something, ask a person with \`pi__things__workspace__ask\` or use \`${TOOLS}__block\`. Otherwise go on.`;
+export const REMINDER = `You stopped, but the card still says you are working. If you are finished, use \`${TOOLS}__ready\` (or \`${TOOLS}__finish\` if there is nothing to review). If you need something, ask a person with \`pi__things__workspace__ask\` or use \`${TOOLS}__block\`. Otherwise go on.`;

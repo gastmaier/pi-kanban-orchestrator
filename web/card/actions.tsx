@@ -89,7 +89,7 @@ export function CardMenu({
 			add("later", t("startLater"), () =>
 				run((ctx) => write.change({ card: card.id, change: { autoStart: true } }, ctx)),
 			);
-		if (card.run === "busy" || (card.job !== null && card.job.step !== "publishing" && card.job.step !== "removing"))
+		if (card.run === "busy" || (card.job !== null && card.job.step !== "removing"))
 			add("stop", t("stop"), () => run((ctx) => write.stop({ card: card.id }, ctx)));
 		for (const status of statuses)
 			if (status.id !== card.status && mayMove(card, status, held))
@@ -100,7 +100,7 @@ export function CardMenu({
 						: isAbandoned(card)
 							? t("takeUp")
 							: status.stage === "done" && card.stage !== "done"
-								? t("landIt")
+								? t("markDone")
 								: t("moveTo", status.name),
 					() => run((ctx) => write.move({ card: card.id, status: status.id, before: "" }, ctx)),
 				);

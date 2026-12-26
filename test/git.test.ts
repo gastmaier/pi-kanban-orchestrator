@@ -10,12 +10,9 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import {
 	baseBranch,
-	type LandOptions,
-	land,
 	makeWorktree,
 	type Place,
 	preciousIgnored,
-	pullRequestState,
 	type Repo,
 	type Run,
 	removeWorktree,
@@ -53,14 +50,6 @@ async function sh(cwd: string, command: string): Promise<string> {
 	return answer.out.trim();
 }
 
-const OPTIONS: LandOptions = {
-	shape: "squash",
-	publish: "local",
-	checks: [],
-	title: "The card",
-	body: "What it did",
-	step: async () => {},
-};
 
 async function started(name: string): Promise<Place> {
 	const place = { path: worktreePath(repo, "", name), branch: `card/${name}`, base: "main" };
@@ -100,139 +89,6 @@ describe("a worktree", () => {
 	});
 });
 
-describe("landing", () => {
-	for (const [shape, parents] of [
-		["squash", 1],
-		["merge", 2],
-		["rebase", 1],
-	] as const) {
-		it(`as a ${shape} moves main, updates its checkout and leaves unrelated edits alone`, async () => {
-			const place = await started("x");
-			await sh(place.path, "echo two > b && git add . && git commit -qm b1 && echo 3 >> b && git commit -qam b2");
-			await sh(top, "echo other > c && git add c && git commit -qm c && echo mine >> a");
-			const answer = await land(run, repo, place, { ...OPTIONS, shape });
-			assert.equal(answer.kind, "landed");
-			if (answer.kind !== "landed") return;
-			assert.equal(await sh(top, "git rev-parse main"), answer.commit);
-			assert.equal(await sh(top, "cat b"), "two\n3");
-			assert.equal(await sh(top, "git status --porcelain"), "M a");
-			assert.equal((await sh(top, "git show -s --format=%P main")).split(" ").length, parents);
-			if (shape !== "rebase") assert.equal(await sh(top, "git show -s --format=%s main"), "The card");
-			await removeWorktree(run, repo, place, { tip: answer.tip });
-			assert.ok(!existsSync(place.path));
-			assert.equal(await sh(top, "git branch --list 'card/*'"), "");
-			// Run again, as after a stop: nothing left to do, nothing broken.
-			await removeWorktree(run, repo, place, { tip: answer.tip });
-		});
-	}
-
-	it("gives a conflict to the agent and puts the worktree back", async () => {
-		const place = await started("x");
-		await sh(place.path, "echo theirs > a && git commit -qam x");
-		await sh(top, "echo ours > a && git commit -qam y");
-		for (const shape of ["squash", "rebase"] as const) {
-			const answer = await land(run, repo, place, { ...OPTIONS, shape });
-			assert.equal(answer.kind, "agent");
-			if (answer.kind === "agent") assert.match(answer.text, /conflicts in:\na/);
-			assert.equal(await sh(place.path, "git status --porcelain"), "");
-			assert.equal(await sh(place.path, "git branch --show-current"), "card/x");
-		}
-	});
-
-	it("refuses uncommitted work, and overlapping edits in the project folder", async () => {
-		const place = await started("x");
-		await sh(place.path, "echo new > b");
-		assert.equal((await land(run, repo, place, OPTIONS)).kind, "agent");
-		await sh(place.path, "echo theirs > a && git add . && git commit -qm x");
-		await sh(top, "echo mine > a");
-		const before = await sh(top, "git rev-parse main");
-		assert.equal((await land(run, repo, place, OPTIONS)).kind, "person");
-		assert.equal(await sh(top, "git rev-parse main"), before);
-		assert.equal(await sh(top, "cat a"), "mine");
-	});
-
-	it("runs the checks on the merged result, and starts over when a commit arrives meanwhile", async () => {
-		const place = await started("x");
-		await sh(place.path, "echo b > b && git add . && git commit -qm b");
-		await sh(top, "echo c > c && git add . && git commit -qm c");
-		const failed = await land(run, repo, place, { ...OPTIONS, checks: ["echo nope; exit 3"] });
-		assert.ok(failed.kind === "agent" && failed.why === "checks" && failed.text.includes("nope"));
-		const late = "test -f b && test -f c && { test -f late || { echo l > late; git add .; git commit -qm late; }; }";
-		const answer = await land(run, repo, place, { ...OPTIONS, checks: [late] });
-		assert.equal(answer.kind, "landed");
-		assert.equal(await sh(top, "cat late"), "l");
-	});
-
-	it("answers nothing when the base has it all, and moves a base checked out nowhere", async () => {
-		const place = await started("x");
-		assert.equal((await land(run, repo, place, OPTIONS)).kind, "nothing");
-		await sh(place.path, "echo b > b && git add . && git commit -qm b");
-		await sh(top, "git checkout -qb elsewhere");
-		const answer = await land(run, repo, place, OPTIONS);
-		assert.equal(answer.kind, "landed");
-		if (answer.kind === "landed") assert.equal(await sh(top, "git rev-parse main"), answer.commit);
-	});
-
-	it("pushes, and lands on top of what others pushed", async () => {
-		await sh(root, "git init -q --bare -b main origin.git && git clone -q origin.git other");
-		await sh(top, "git remote add origin ../origin.git && git push -q origin main");
-		const place = { path: worktreePath(repo, "", "x"), branch: "card/x", base: "main" };
-		await makeWorktree(run, repo, place, true);
-		await sh(place.path, "echo b > b && git add . && git commit -qm b");
-		await sh(
-			join(root, "other"),
-			"git pull -q origin main && echo o > o && git add . && git commit -qm o && git push -q origin HEAD:main",
-		);
-		const answer = await land(run, repo, place, { ...OPTIONS, publish: "push" });
-		assert.equal(answer.kind, "landed");
-		assert.equal(await sh(top, "git rev-parse main"), await sh(join(root, "origin.git"), "git rev-parse main"));
-		assert.equal(await sh(top, "cat o b"), "o\nb");
-	});
-});
-
-describe("pull requests", () => {
-	it("are opened and read through the API, with its token", async () => {
-		const seen: string[] = [];
-		const made = { number: 7, html_url: "https://github.com/acme/widget/pull/7", state: "open", merge_commit_sha: null };
-		let merged = false;
-		const api = createServer((request, response) => {
-			seen.push(`${request.method} ${request.url} ${request.headers.authorization ?? "-"}`);
-			const one = { ...made, merged, state: merged ? "closed" : "open", merge_commit_sha: merged ? "abc" : null };
-			const listed = request.method === "GET" && request.url?.includes("?head=");
-			response.writeHead(request.method === "POST" ? 201 : 200).end(JSON.stringify(listed ? [] : one));
-		});
-		await new Promise<void>((done) => api.listen(0, "127.0.0.1", done));
-		const { port } = api.address() as { port: number };
-		const config = join(root, "gitconfig");
-		const before = ENV.GIT_CONFIG_GLOBAL;
-		ENV.GIT_CONFIG_GLOBAL = config;
-		try {
-			await sh(root, "mkdir acme && git init -q --bare -b main acme/widget.git");
-			await sh(root, `git config -f ${config} kanbanestrator.api http://127.0.0.1:${port}`);
-			await sh(root, `git config -f ${config} kanbanestrator.tokenCommand "echo secret"`);
-			// The repository's own settings don't count: agents can write them.
-			await sh(top, "git config kanbanestrator.api http://127.0.0.1:1");
-			await sh(top, `git remote add origin ${root}/acme/widget.git && git push -q origin main`);
-			const place = { path: worktreePath(repo, "", "x"), branch: "card/x", base: "main" };
-			await makeWorktree(run, repo, place, true);
-			await sh(place.path, "echo b > b && git add . && git commit -qm b");
-			const answer = await land(run, repo, place, { ...OPTIONS, publish: "pr" });
-			assert.equal(answer.kind, "pr", JSON.stringify(answer));
-			assert.equal((await pullRequestState(run, repo, made.html_url)).state, "OPEN");
-			merged = true;
-			assert.deepEqual(await pullRequestState(run, repo, made.html_url), { state: "MERGED", commit: "abc" });
-			assert.deepEqual(seen.slice(0, 2), [
-				"GET /repos/acme/widget/pulls?head=acme%3Acard%2Fx&state=open Bearer secret",
-				"POST /repos/acme/widget/pulls Bearer secret",
-			]);
-		} finally {
-			if (before === undefined) delete ENV.GIT_CONFIG_GLOBAL;
-			else ENV.GIT_CONFIG_GLOBAL = before;
-			api.close();
-		}
-	});
-});
-
 describe("unlanded work", () => {
 	it("is never removed without force", async () => {
 		const place = await started("x");
@@ -243,7 +99,7 @@ describe("unlanded work", () => {
 		assert.equal((await workState(run, repo, place)).ahead, 1);
 		await removeWorktree(run, repo, place, { tip: "", keepBranch: true });
 		assert.equal(await sh(top, "git show card/x:b"), "b");
-		await assert.rejects(removeWorktree(run, repo, place, { tip: "" }), /haven't landed/);
+		await assert.rejects(removeWorktree(run, repo, place, { tip: "" }), /commits the base doesn't have/);
 		await removeWorktree(run, repo, place, { tip: "", force: true });
 		assert.equal(await sh(top, "git branch --list 'card/*'"), "");
 	});

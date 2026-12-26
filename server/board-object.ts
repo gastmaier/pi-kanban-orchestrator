@@ -47,6 +47,7 @@ import { CardAgent } from "../own.ts";
 import {
 	entry,
 	event,
+	finished,
 	excerptOf,
 	hasCycle,
 	isAbandoned,
@@ -313,18 +314,15 @@ export function serveBoards(host: FacetHost<PiRoamPrincipal>): void {
 				return after.body.stage === "working";
 			};
 
-			const landCard = async (card: CardId, by: Author, ctx: Root): Promise<void> => {
+			const done = async (card: CardId, by: Author, ctx: Root): Promise<void> => {
+				const { statuses } = await boardNow(ctx);
 				await change(
 					card,
 					({ body }) => {
-						if (body.job?.kind === "land") return undefined;
-						if (body.job !== null && body.job.kind !== "pr") no("errorBusy");
+						if (body.job !== null) no("errorBusy");
 						if (body.stage === "done") no("errorStage");
-						// The request goes with it (`request: ""`): the engine stops following and withdraws it.
-						return {
-							body: { job: newJob("land"), problem: null },
-							inner: { landedBy: by.kind === "person" ? by.name : "" },
-						};
+						// The review request goes with the stage: the engine stops following and withdraws it.
+						return { body: finished(body, statuses), entries: [entry(by, "event", "Done.")] };
 					},
 					ctx,
 				);
@@ -570,10 +568,10 @@ export function serveBoards(host: FacetHost<PiRoamPrincipal>): void {
 					}
 					if (to.stage === "done" && now.body.stage !== "done") {
 						if (caller.kind !== "person" || !manages)
-							throw forbidden("kanbanestrator: landing needs the manage tick", {
+							throw forbidden("kanbanestrator: done needs the manage tick", {
 								message: messages.message("errorPeopleOnly"),
 							});
-						await landCard(card, await author(ctx), ctx);
+						await done(card, await author(ctx), ctx);
 						return null;
 					}
 					if (to.stage === "working" && now.body.stage === "backlog") {
@@ -774,13 +772,8 @@ export function serveBoards(host: FacetHost<PiRoamPrincipal>): void {
 					}, ctx);
 					return null;
 				},
-				landFor: async ({ card }, ctx) => {
-					await leads(ctx);
-					if (!(await boardNow(ctx)).config.agentsLand) no("errorAgentsLand");
-					if ((await cardNow(card, ctx)).body.stage !== "review") no("errorStage");
-					await landCard(card, await author(ctx), ctx);
-					return null;
-				},
+				// Declared by the recorded contract; nothing offers them any more.
+				landFor: async () => no("errorPeopleOnly"),
 				again: async ({ card }, ctx) => {
 					await change(
 						card,
@@ -788,11 +781,7 @@ export function serveBoards(host: FacetHost<PiRoamPrincipal>): void {
 							if (body.job !== null || body.problem === null) return undefined;
 							switch (body.problem.kind) {
 								case "start":
-								case "pr":
-									return { body: { job: newJob(body.problem.kind), problem: null } };
-								case "land":
-									if (!manages) no("errorPeopleOnly");
-									return { body: { job: newJob("land"), problem: null } };
+									return { body: { job: newJob("start"), problem: null } };
 								case "cleanup":
 									if (!manages) no("errorPeopleOnly");
 									return { body: { job: newJob("cleanup", "discard"), problem: null } };
@@ -817,8 +806,8 @@ export function serveBoards(host: FacetHost<PiRoamPrincipal>): void {
 					const by = await author(ctx);
 					const { body } = await cardNow(card, ctx);
 					if (body.job !== null) {
-						// Publishing and removing are past the point of no return.
-						if (body.job.step === "publishing" || body.job.step === "removing") no("errorBusy");
+						// Removing is past the point of no return.
+						if (body.job.step === "removing") no("errorBusy");
 						await change(
 							card,
 							(now) =>
@@ -828,9 +817,7 @@ export function serveBoards(host: FacetHost<PiRoamPrincipal>): void {
 											body: {
 												job: null,
 												problem:
-													now.body.job.kind === "land"
-														? null
-														: { kind: now.body.job.kind, text: "Stopped." },
+													{ kind: now.body.job.kind, text: "Stopped." },
 											},
 											entries: [event("Stopped what was under way.", by)],
 										},
@@ -867,7 +854,7 @@ export function serveBoards(host: FacetHost<PiRoamPrincipal>): void {
 				},
 
 				land: async ({ card }, ctx) => {
-					await landCard(card, await author(ctx), ctx);
+					await done(card, await author(ctx), ctx);
 					return null;
 				},
 				archive: async ({ card, archived, work: choice }, ctx) => {
@@ -1034,38 +1021,18 @@ export function serveBoards(host: FacetHost<PiRoamPrincipal>): void {
 					const state = await committed(row, ctx);
 					if (state !== undefined && state.ahead > 0) no("errorUnlanded");
 					const said = entry(await author(ctx), "comment", summary);
+					const { statuses } = await boardNow(ctx);
 					await change(
 						card,
 						({ body }) => {
 							if (body.job !== null) no("errorBusy");
-							return {
-								body: { summary, job: newJob("land"), problem: null },
-								inner: { landedBy: "" },
-								entries: [said],
-							};
+							return { body: { ...finished(body, statuses), summary }, entries: [said] };
 						},
 						ctx,
 					);
 					return null;
 				},
-				agentLand: async ({ card, summary }, ctx) => {
-					const row = await cardNow(card, ctx);
-					own(row);
-					const { config, statuses } = await boardNow(ctx);
-					if (!config.agentsLand) no("errorAgentsLand");
-					await committed(row, ctx);
-					const said = entry(await author(ctx), "review", summary);
-					await change(
-						card,
-						({ body }) => ({
-							body: { ...toReview(body, statuses), summary, progress: "", job: newJob("land") },
-							inner: { landedBy: "", reminded: false },
-							entries: [said],
-						}),
-						ctx,
-					);
-					return null;
-				},
+				agentLand: async () => no("errorPeopleOnly"),
 			};
 		},
 		making: async ({ thing, workspace, input, by }, ctx) => {

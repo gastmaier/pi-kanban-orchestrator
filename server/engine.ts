@@ -1,4 +1,4 @@
-// What happens by itself, on the server for the plugin's life: the cards' jobs (start, land, watch a pull request, clean
+// What happens by itself, on the server for the plugin's life: the cards' jobs (start, clean
 // up, archive), delivering words to agents, following their sessions and reviews, and starting cards nothing blocks.
 //
 // Everything it does is written on the card first (`job`, a pending entry, a request's id), so after a restart it goes
@@ -37,21 +37,18 @@ import type { BoardId, Card, CardFile, CardId, Entry, Job, Problem } from "../co
 import { IMAGE_TYPES } from "../contract.ts";
 import { CardAgent } from "../own.ts";
 import { boardPlugin } from "../plugin.ts";
-import { BOARD, entry, event, isAbandoned, moved, problem, queueOf, takesPlace, unblocked } from "../shared/cards.ts";
+import { BOARD, entry, event, finished, isAbandoned, moved, problem, queueOf, takesPlace, unblocked } from "../shared/cards.ts";
 import { withNotes } from "../shared/notes.ts";
 import { newsOf, runNews } from "../shared/orchestrator.ts";
-import { assignment, handedBack, REMINDER } from "../shared/prompt.ts";
-import { countOf, readChanges } from "./changes.ts";
-import { filesBetween } from "./diff.ts";
+import { assignment, REMINDER } from "../shared/prompt.ts";
+import { readChanges } from "./changes.ts";
 import { FileBox } from "./files.ts";
 import {
 	baseBranch,
 	GitProblem,
-	land,
 	makeWorktree,
 	type Place,
 	preciousIgnored,
-	pullRequestState,
 	type Repo,
 	type Run,
 	removeWorktree,
@@ -78,7 +75,6 @@ import {
 const MANY = 100_000;
 /** How often sessions' states are looked at (a read from memory), and an open pull request. */
 const LOOK_MS = 1_500;
-const PR_MS = 60_000;
 /** How long a run's news is gathered into one message. */
 const GATHER_MS = 8_000;
 /** Uploads nobody used are forgotten after a day. */
@@ -174,7 +170,6 @@ class Engine {
 	/** The jobs under way, by card, each with what stops it. */
 	readonly #jobs = new Map<string, AbortController>();
 	/** The last landing asked per repository: the next waits for it. */
-	readonly #landings = new Map<string, Promise<unknown>>();
 	readonly #deliveries = new Map<string, Promise<void>>();
 	readonly #reviews = new Map<string, AbortController>();
 	/** Cards being written by a reaction to a change, so one change reacts once. */
@@ -389,10 +384,6 @@ class Engine {
 		switch (kind) {
 			case "start":
 				return this.#start(row, board, store, root);
-			case "land":
-				return this.#land(row, board, store, root);
-			case "pr":
-				return this.#watchPullRequest(row, board, store, root);
 			case "cleanup":
 				return this.#cleanUp(row, board, store, root);
 			case "archive":
@@ -533,120 +524,6 @@ class Engine {
 		);
 	}
 
-	async #land(row: StoredCard, board: StoredBoard, store: Store, root: Root): Promise<void> {
-		const at = keyOf(row);
-		await this.#idle(row.body.session, store, at, root);
-		const ground = await this.#ground(row, board, root);
-		if (ground === undefined) return this.#landed(row, store, "", "", "", root);
-		// One landing per repository: each lands on what the one before left.
-		const before = this.#landings.get(ground.repo.common) ?? Promise.resolve();
-		let release = () => {};
-		const mine = new Promise<void>((resolve) => {
-			release = resolve;
-		});
-		this.#landings.set(
-			ground.repo.common,
-			before.then(() => mine),
-		);
-		try {
-			await Promise.race([before, aborted(root)]);
-			root.abortSignal?.throwIfAborted();
-			const answer = await land(ground.run, ground.repo, ground.place, {
-				shape: board.config.shape,
-				publish: board.config.publish,
-				checks: board.config.checks,
-				title: row.body.title,
-				body: row.body.summary,
-				step: async (step) => void (await this.#step(store, at, step, root)),
-			});
-			switch (answer.kind) {
-				case "landed": {
-					const files = await filesBetween(ground.run, ground.repo.top, answer.from, answer.commit).catch(
-						() => undefined,
-					);
-					if (files !== undefined)
-						await store.setChanges({ board: at.board, card: at.card, body: countOf(at.card, files) }, root);
-					return await this.#landed(row, store, answer.commit, answer.tip, answer.note ?? "", root);
-				}
-				case "nothing":
-					return await this.#landed(row, store, "", answer.tip, "", root);
-				case "pr":
-					await changeCard(
-						store,
-						at,
-						(now) => ({
-							body: { pr: answer.url, job: { ...newJob("pr"), step: "waiting" } },
-							inner: { landedTip: answer.tip },
-							entries: now.body.pr === answer.url ? [] : [event(`Opened ${answer.url}`)],
-						}),
-						root,
-					);
-					return;
-				case "agent":
-					await changeCard(
-						store,
-						at,
-						(now) => ({
-							body: { ...moved(now.body, board.statuses, "working"), job: null, problem: null },
-							inner: { reminded: false },
-							entries: [
-								entry(BOARD, "comment", handedBack(answer.why, ground.place.base, answer.text), "pending"),
-							],
-						}),
-						root,
-					);
-					return;
-				case "person":
-					throw new GitProblem(answer.text);
-			}
-		} finally {
-			release();
-		}
-	}
-
-	/** Writes that a card is done (`commit` `""`: it had nothing to land), then cleans up. */
-	async #landed(row: StoredCard, store: Store, commit: string, tip: string, note: string, root: Root): Promise<void> {
-		const board = await store.board({ board: row.board }, root);
-		if (board === null) return;
-		await changeCard(
-			store,
-			keyOf(row),
-			(now) => ({
-				body: {
-					...moved(now.body, board.statuses, "done"),
-					landed: commit === "" ? null : { commit, base: now.inner.base, at: epochNow(), note },
-					job: newJob("cleanup"),
-					problem: null,
-					progress: "",
-					asking: false,
-				},
-				inner: { landedTip: tip, waiting: false },
-				entries: [
-					event(
-						commit === ""
-							? "Done."
-							: `Landed in ${now.inner.base} as ${commit.slice(0, 10)}.${now.inner.landedBy === "" ? "" : ` Approved by ${now.inner.landedBy}.`}`,
-					),
-				],
-			}),
-			root,
-		);
-	}
-
-	async #watchPullRequest(row: StoredCard, board: StoredBoard, store: Store, root: Root): Promise<void> {
-		const ground = await this.#ground(row, board, root);
-		if (ground === undefined) return;
-		for (;;) {
-			const { state, commit } = await pullRequestState(ground.run, ground.repo, row.body.pr);
-			if (state === "MERGED") return this.#landed(row, store, commit, row.inner.landedTip, "", root);
-			if (state === "CLOSED")
-				throw new GitProblem(
-					"The pull request was closed without merging. Land the card again to open a new one, or archive it.",
-				);
-			await sleep(PR_MS, root);
-		}
-	}
-
 	async #cleanUp(row: StoredCard, board: StoredBoard, store: Store, root: Root): Promise<void> {
 		const at = keyOf(row);
 		const abandoned = isAbandoned(row.body);
@@ -662,8 +539,6 @@ class Engine {
 		if (ground !== undefined) {
 			const { run, repo, place } = ground;
 			const state = await workState(run, repo, place, row.inner.landedTip);
-			if (state.dirty.length > 0 && !abandoned)
-				throw new GitProblem(`The worktree still has changes that didn't land:\n${state.dirty.join("\n")}`);
 			if (state.exists && row.body.job?.work !== "discard") {
 				const precious = await preciousIgnored(run, repo, place);
 				if (precious.length > 0)
@@ -674,13 +549,11 @@ class Engine {
 			await this.#step(store, at, "removing", root);
 			if (row.body.session !== null && board.location !== null)
 				await this.#moveSession(row.body.session, place.path, board.location, root);
-			if (abandoned) {
-				// Work given up isn't work thrown away: it stays on its branch, and going on with the card finds it there.
-				const work = state.dirty.length > 0 || state.ahead > 0;
-				if (state.dirty.length > 0) await saveWork(run, place);
-				await removeWorktree(run, repo, place, { tip: state.tip, keepBranch: work });
-				if (work) left = `Its work is on the branch ${place.branch}.`;
-			} else await removeWorktree(run, repo, place, { tip: row.inner.landedTip });
+			// Work isn't thrown away: what is left stays on its branch, and going on with the card finds it there.
+			const work = state.dirty.length > 0 || state.ahead > 0;
+			if (state.dirty.length > 0) await saveWork(run, place);
+			await removeWorktree(run, repo, place, { tip: state.tip, keepBranch: work });
+			if (work) left = `Its work is on the branch ${place.branch}.`;
 		}
 		if (board.config.archiveSessions && row.body.session !== null)
 			await this.#archiveSession(row.body.session, root);
@@ -1005,7 +878,11 @@ class Engine {
 						const who = outcome.answers[0];
 						const by = { kind: "person" as const, person: who!.person, name: who?.name ?? "Someone" };
 						if (answer.land)
-							return { body: { job: newJob("land"), problem: null }, inner: { request: "", landedBy: by.name } };
+							return {
+								body: finished(now.body, board.statuses),
+								inner: { request: "", waiting: false },
+								entries: [entry(by, "event", "Done.")],
+							};
 						return {
 							body: { ...moved(now.body, board.statuses, "working"), problem: null },
 							inner: { request: "", reminded: false },

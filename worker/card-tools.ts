@@ -352,24 +352,11 @@ export function block() {
 export function finish() {
 	return defineTool({
 		name: "finish",
-		description: `Your card is done and there is nothing to land: research, a question answered (${FROM}). \`summary\` is the result. ${OWN}`,
+		description: `Your card is done and there is nothing to review: research, a question answered (${FROM}). \`summary\` is the result. ${OWN}`,
 		parameters: obj({ ...oneCard, summary: Summary }),
 		structuredOutputSchema: obj({}),
 		execute: async ({ board: id, card: which, summary }, _api, context) => {
 			await chord(async (ctx) => (await work(id, ctx)).finish({ card: which, summary }, ctx), context);
-			return answered({});
-		},
-	});
-}
-
-export function land() {
-	return defineTool({
-		name: "land",
-		description: `Lands your card without a review, on boards that allow it (${FROM}); elsewhere use ready. It happens once your turn ends. ${OWN}`,
-		parameters: obj({ ...oneCard, summary: Summary }),
-		structuredOutputSchema: obj({}),
-		execute: async ({ board: id, card: which, summary }, _api, context) => {
-			await chord(async (ctx) => (await work(id, ctx)).agentLand({ card: which, summary }, ctx), context);
 			return answered({});
 		},
 	});

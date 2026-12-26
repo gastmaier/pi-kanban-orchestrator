@@ -235,3 +235,14 @@ export function todoOf(cards: readonly Card[], person: string): Card[] {
 		.sort((a, b) => a.rank - b.rank || a.card.changedAt - b.card.changedAt)
 		.map((each) => each.card);
 }
+
+/** A card finished: in Done, with a job that puts its worktree and session away. */
+export function finished(body: Card, statuses: readonly Status[]): Partial<Card> {
+	return {
+		...moved(body, statuses, "done"),
+		job: { kind: "cleanup", step: "waiting", since: Date.now() as Job["since"] },
+		problem: null,
+		progress: "",
+		asking: false,
+	};
+}

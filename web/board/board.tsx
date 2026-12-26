@@ -87,7 +87,7 @@ export function BoardScreen({
 		const column = inColumn(stored, card.status);
 		const next = column[column.findIndex((each) => each.id === id) + 1]?.id ?? "";
 		if (card.status === status.id && (before === next || before === id)) return;
-		// Starting and landing take their time and say so on the card: only its place shows at once.
+		// Starting takes their time and say so on the card: only its place shows at once.
 		const toss = status.id === ABANDONED;
 		const shown = { status: status.id, order: orderFor(stored, status.id, id, before) };
 		setMoving((all) => new Map(all).set(id, shown));
@@ -264,7 +264,7 @@ export function BoardScreen({
 												: isAbandoned(dragged)
 													? null
 													: status.stage === "done"
-														? t("dropToLand")
+														? t("markDone")
 														: status.stage === "working" && dragged.stage === "backlog"
 															? t("dropToStart")
 															: null}

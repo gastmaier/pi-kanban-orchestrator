@@ -81,16 +81,3 @@ export function answer() {
 		},
 	});
 }
-
-export function landFor() {
-	return defineTool({
-		name: "land-card",
-		description: `Lands a card in review, on boards that let agents land (${FROM}; ${CARD_FROM}); elsewhere a person does. ${LEADS}`,
-		parameters: obj(oneCard),
-		structuredOutputSchema: obj({}),
-		execute: async ({ board: id, card: which }, _api, context) => {
-			await chord(async (ctx) => (await work(id, ctx)).landFor({ card: which }, ctx), context);
-			return answered({});
-		},
-	});
-}

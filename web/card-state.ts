@@ -54,7 +54,7 @@ export function shownOf(card: Card, byId: ReadonlyMap<CardId, Card>, t: T): Show
 
 function lineOf(card: Card, mark: Mark, byId: ReadonlyMap<CardId, Card>, t: T): string {
 	if (card.problem !== null) return card.problem.text.split("\n")[0] ?? "";
-	if (card.job !== null) return t(card.job.kind === "pr" ? "stepPr" : STEPS[card.job.step]);
+	if (card.job !== null) return t(STEPS[card.job.step]);
 	if (mark === "review") return firstLine(card.summary);
 	if (mark === "blocked") {
 		const waits = card.blockedBy.map((id) => byId.get(id)).filter((each) => each !== undefined && !isDone(each));

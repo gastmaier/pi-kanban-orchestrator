@@ -1,7 +1,7 @@
 // Every board the reader may see, found by walking the places below one: each place's own board and the places in it.
 // The walk stays mounted for the app's life, so To do and the counts are right on every screen.
 
-import type { ThingId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { PI_WORKSPACE, type ThingId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { useThings, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useMemo, useState } from "react";
 import { BoardKind } from "../contract.ts";
@@ -55,6 +55,9 @@ function Level({ workspace, root, told }: { workspace: WorkspaceId; root: Worksp
 	const place = info?.name ?? "";
 	const rows = things.kind === "ready" ? things.rows.filter((row) => row.letIn && row.available) : undefined;
 	if (hold.kind !== "ready") return null;
+	// The top is asked for by an alias that no address can name: its places say its own id.
+	const own = workspace === PI_WORKSPACE ? hold.held.data.children.rows.at(0)?.parent : workspace;
+	if (own === undefined || own === null) return null;
 	return (
 		<>
 			{rows?.map((row) => (
@@ -64,7 +67,7 @@ function Level({ workspace, root, told }: { workspace: WorkspaceId; root: Worksp
 					place={place}
 					thing={row.thing}
 					told={told}
-					workspace={workspace}
+					workspace={own as WorkspaceId}
 				/>
 			))}
 			{/* A session is a leaf: it holds no boards of its own worth a look. */}

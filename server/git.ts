@@ -6,7 +6,6 @@
 // checked; the base only moves forward from the commit the branch was brought up to; nothing is removed that isn't in
 // the base unless the caller says discard. Every step looks at what is there first, so each can run again after a stop.
 
-import { GitHubProblem, github, slugOf } from "./github.ts";
 
 /** What a program answered. */
 export type RunResult = { readonly code: number; readonly out: string; readonly err: string };
@@ -29,7 +28,6 @@ const GIT_TIMEOUT = 5 * 60;
 const TAIL = 4_000;
 
 /** How often a landing starts over because the base moved meanwhile. */
-const LAND_TRIES = 4;
 
 /** The repository a board's folder is in. */
 export type Repo = {
@@ -177,7 +175,7 @@ export type WorkState = {
 	readonly exists: boolean;
 };
 
-/** Reads what `place` holds now. `landed`: the branch commit already landed (a squash leaves it out of the base). */
+/** Reads what `place` holds now. `landed`: a branch commit already merged (a squash leaves it out of the base). */
 export async function workState(run: Run, repo: Repo, place: Place, landed = ""): Promise<WorkState> {
 	const tip = (await commitOf(run, repo.top, `refs/heads/${place.branch}`)) ?? "";
 	const exists = (await worktrees(run, repo)).some((each) => each.branch === place.branch);
@@ -188,211 +186,6 @@ export async function workState(run: Run, repo: Repo, place: Place, landed = "")
 	const against = (await commitOf(run, repo.top, `refs/heads/${place.base}`)) === undefined ? "HEAD" : place.base;
 	const count = await must(run, repo.top, ["rev-list", "--count", `${against}..${tip}`]);
 	return { dirty, ahead: Number(count), tip, exists: reachable };
-}
-
-export type Shape = "squash" | "merge" | "rebase";
-export type Publish = "local" | "push" | "pr";
-
-export type LandOptions = {
-	readonly shape: Shape;
-	readonly publish: Publish;
-	readonly checks: readonly string[];
-	readonly title: string;
-	readonly body: string;
-	/** Told before each part, for people watching. */
-	readonly step: (step: "updating" | "checking" | "publishing") => Promise<void>;
-};
-
-export type LandAnswer =
-	/** `commit` is in the base; `tip` is the branch's commit it came from. `note`: something left for a person. */
-	| {
-			readonly kind: "landed";
-			readonly commit: string;
-			/** The base before it. */
-			readonly from: string;
-			readonly tip: string;
-			readonly note?: string;
-	  }
-	/** Nothing in the branch the base doesn't have. */
-	| { readonly kind: "nothing"; readonly tip: string }
-	/** A pull request is open at `url`. */
-	| { readonly kind: "pr"; readonly url: string; readonly tip: string }
-	/** For the card's agent: `text` says what to solve. */
-	| { readonly kind: "agent"; readonly why: "conflict" | "checks" | "dirty"; readonly text: string }
-	/** For a person. */
-	| { readonly kind: "person"; readonly text: string };
-
-/** Lands the branch of `place` into its base. Safe to run again: a landing already in the base answers `nothing`. */
-export async function land(run: Run, repo: Repo, place: Place, options: LandOptions): Promise<LandAnswer> {
-	const remote = options.publish !== "local";
-	const baseRef = remote ? `refs/remotes/origin/${place.base}` : `refs/heads/${place.base}`;
-	for (let attempt = 0; attempt < LAND_TRIES; attempt++) {
-		await options.step("updating");
-		const branch = (await git(run, place.path, ["symbolic-ref", "--short", "--quiet", "HEAD"])).out.trim();
-		if (branch !== place.branch)
-			return {
-				kind: "agent",
-				why: "dirty",
-				text: `The worktree must have the branch \`${place.branch}\` checked out (it has ${branch === "" ? "a detached commit" : `\`${branch}\``}).`,
-			};
-		const dirty = await must(run, place.path, ["status", "--porcelain"]);
-		if (dirty !== "")
-			return {
-				kind: "agent",
-				why: "dirty",
-				text: `The worktree has changes that aren't committed:\n${dirty.slice(0, TAIL)}`,
-			};
-		if (remote) await must(run, repo.top, ["fetch", "--quiet", "origin", place.base]);
-		const from = await commitOf(run, repo.top, baseRef);
-		if (from === undefined) return { kind: "person", text: `The branch “${place.base}” is gone.` };
-		const before = await must(run, place.path, ["rev-parse", "HEAD"]);
-		if ((await git(run, place.path, ["merge-base", "--is-ancestor", before, from])).code === 0)
-			return { kind: "nothing", tip: before };
-
-		const conflict = await broughtUpTo(run, place, from, options.shape);
-		if (conflict !== undefined) return { kind: "agent", why: "conflict", text: conflict };
-		const tip = await must(run, place.path, ["rev-parse", "HEAD"]);
-		const tree = await must(run, place.path, ["rev-parse", "HEAD^{tree}"]);
-		// Every change of the branch is in the base already (another card brought it): the commit would be empty.
-		if (tree === (await must(run, repo.top, ["rev-parse", `${from}^{tree}`]))) return { kind: "nothing", tip };
-
-		if (options.checks.length > 0) {
-			await options.step("checking");
-			const failed = await runCommands(run, place.path, options.checks);
-			if (failed !== undefined) return { kind: "agent", why: "checks", text: failed };
-			// Agents and people can write while checks run: only what was checked lands.
-			const now = await must(run, place.path, ["rev-parse", "HEAD"]);
-			const changed = await must(run, place.path, ["status", "--porcelain", "--untracked-files=no"]);
-			if (changed !== "")
-				return {
-					kind: "agent",
-					why: "dirty",
-					text: `Files changed while the checks ran:\n${changed.slice(0, TAIL)}`,
-				};
-			if (now !== tip) continue;
-		}
-
-		await options.step("publishing");
-		if (options.publish === "pr") return pullRequest(run, place, options, tip);
-		const message = options.body.trim() === "" ? options.title : `${options.title}\n\n${options.body.trim()}`;
-		const commit =
-			options.shape === "rebase"
-				? tip
-				: await must(run, repo.top, [
-						"commit-tree",
-						tree,
-						"-p",
-						from,
-						...(options.shape === "merge" ? ["-p", tip] : []),
-						"-m",
-						message,
-					]);
-		if (options.publish === "push") {
-			const pushed = await git(run, repo.top, ["push", "--quiet", "origin", `${commit}:refs/heads/${place.base}`]);
-			if (pushed.code !== 0) {
-				await must(run, repo.top, ["fetch", "--quiet", "origin", place.base]);
-				if ((await commitOf(run, repo.top, baseRef)) !== from) continue; // Someone else landed first.
-				return { kind: "person", text: `The push was refused.\n${words(pushed, "")}` };
-			}
-			await must(run, repo.top, ["fetch", "--quiet", "origin", place.base]);
-			const local = await forward(run, repo, place.base, commit);
-			return {
-				kind: "landed",
-				commit,
-				from,
-				tip,
-				...(local === undefined ? {} : { note: `Pushed, but your local ${place.base} wasn't updated. ${local}` }),
-			};
-		}
-		const refused = await forward(run, repo, place.base, commit);
-		if (refused === undefined) return { kind: "landed", commit, from, tip };
-		if ((await commitOf(run, repo.top, baseRef)) !== from) continue;
-		return { kind: "person", text: refused };
-	}
-	return { kind: "person", text: `“${place.base}” kept moving while this card was landing. Try again.` };
-}
-
-/** Brings `from` into the card's branch; a conflict's words, everything put back. */
-async function broughtUpTo(run: Run, place: Place, from: string, shape: Shape): Promise<string | undefined> {
-	if ((await git(run, place.path, ["merge-base", "--is-ancestor", from, "HEAD"])).code === 0) return undefined;
-	const rebase = shape === "rebase";
-	const answer = await git(
-		run,
-		place.path,
-		rebase ? ["rebase", "--quiet", from] : ["merge", "--quiet", "--no-edit", from],
-	);
-	if (answer.code === 0) return undefined;
-	const files = (await git(run, place.path, ["diff", "--name-only", "--diff-filter=U"])).out.trim();
-	await git(run, place.path, [rebase ? "rebase" : "merge", "--abort"]);
-	if (files === "") throw new GitProblem(words(answer, `Could not bring ${place.base} into the branch.`));
-	return `Bringing \`${place.base}\` into the branch conflicts in:\n${files}`;
-}
-
-/**
- * Moves local branch `base` forward to `commit`: where it is checked out, there (git keeps unrelated edits and refuses
- * overlapping ones), else directly. Why not, in words, when it can't.
- */
-async function forward(run: Run, repo: Repo, base: string, commit: string): Promise<string | undefined> {
-	const old = await commitOf(run, repo.top, `refs/heads/${base}`);
-	if (old === undefined || old === commit) return undefined;
-	const checkout = (await worktrees(run, repo)).find((each) => each.branch === base);
-	if (checkout !== undefined) {
-		const merged = await git(run, checkout.path, ["merge", "--quiet", "--ff-only", commit]);
-		return merged.code === 0 ? undefined : words(merged, `Could not update ${base} in ${checkout.path}.`);
-	}
-	if ((await git(run, repo.top, ["merge-base", "--is-ancestor", old, commit])).code !== 0)
-		return `Your local ${base} has commits of its own.`;
-	const moved = await git(run, repo.top, ["update-ref", `refs/heads/${base}`, commit, old]);
-	return moved.code === 0 ? undefined : words(moved, `Could not update ${base}.`);
-}
-
-type Pull = {
-	readonly number: number;
-	readonly html_url: string;
-	readonly state: "open" | "closed";
-	readonly merged?: boolean;
-	readonly merge_commit_sha: string | null;
-};
-
-async function pullRequest(run: Run, place: Place, options: LandOptions, tip: string): Promise<LandAnswer> {
-	const pushed = await git(run, place.path, ["push", "--quiet", "--force-with-lease", "-u", "origin", place.branch]);
-	if (pushed.code !== 0) return { kind: "person", text: `The branch couldn't be pushed.\n${words(pushed, "")}` };
-	const slug = slugOf(await must(run, place.path, ["remote", "get-url", "origin"]));
-	if (slug === undefined) return { kind: "person", text: "The address of `origin` names no GitHub repository." };
-	try {
-		const query = `head=${encodeURIComponent(`${slug.owner}:${place.branch}`)}&state=open`;
-		const [open] = await github<Pull[]>(run, place.path, slug, "GET", `/pulls?${query}`);
-		if (open !== undefined) return { kind: "pr", url: open.html_url, tip };
-		const made = await github<Pull>(run, place.path, slug, "POST", "/pulls", {
-			title: options.title,
-			body: options.body,
-			head: place.branch,
-			base: place.base,
-		});
-		return { kind: "pr", url: made.html_url, tip };
-	} catch (problem) {
-		if (!(problem instanceof GitHubProblem)) throw problem;
-		return { kind: "person", text: `The pull request couldn't be opened.\n${problem.message}` };
-	}
-}
-
-/** A pull request's state now; `commit`: what it was merged as. */
-export async function pullRequestState(
-	run: Run,
-	repo: Repo,
-	url: string,
-): Promise<{ readonly state: "OPEN" | "MERGED" | "CLOSED"; readonly commit: string }> {
-	const slug = slugOf(url);
-	const number = /\/pull\/(\d+)$/.exec(url)?.[1];
-	if (slug === undefined || number === undefined) throw new GitProblem(`This is no pull request: ${url}`);
-	try {
-		const read = await github<Pull>(run, repo.top, slug, "GET", `/pulls/${number}`);
-		if (read.merged === true) return { state: "MERGED", commit: read.merge_commit_sha ?? "" };
-		return { state: read.state === "closed" ? "CLOSED" : "OPEN", commit: "" };
-	} catch (problem) {
-		if (!(problem instanceof GitHubProblem)) throw problem;
-		throw new GitProblem(`The pull request couldn't be read. ${problem.message}`);
-	}
 }
 
 /**
@@ -428,7 +221,7 @@ const PRECIOUS = /^\.env(\..+)?$|\.(sqlite3?|db|pem|key)$/;
 
 /**
  * Removes the worktree and branch of `place`. Without `force`, git refuses modified or untracked files, and the branch
- * goes only while it is still at `tip`, the commit that landed. `keepBranch` leaves the branch. Safe to repeat.
+ * goes only while it is still at `tip`, the given commit. `keepBranch` leaves the branch. Safe to repeat.
  */
 export async function removeWorktree(
 	run: Run,
@@ -444,7 +237,7 @@ export async function removeWorktree(
 	const tip = await commitOf(run, repo.top, `refs/heads/${place.branch}`);
 	if (tip === undefined) return;
 	if (!options.force && tip !== options.tip)
-		throw new GitProblem(`The branch ${place.branch} has commits that haven't landed.`);
+		throw new GitProblem(`The branch ${place.branch} has commits the base doesn't have.`);
 	await must(run, repo.top, ["branch", "--quiet", "-D", place.branch]);
 }
 

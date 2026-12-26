@@ -1,7 +1,8 @@
 # Kanbanestrator guide
 
 Run a project from its Kanban board, people and agents together. Every started card gets an agent of its own in a git
-worktree of its own. Landing the card merges the work and removes the worktree.
+worktree of its own. Marking the card done removes the worktree and keeps the
+work on its branch. The board merges and pushes nothing: agents do, when you ask.
 
 [DESIGN.md](DESIGN.md) says why it works the way it does.
 
@@ -10,20 +11,18 @@ worktree of its own. Landing the card merges the work and removes the worktree.
 1. Open **Kanbanestrator** (Home's tile, or Switch app).
 2. Press **Add a board** and pick a project, or **New project…** to make one for a folder with a git repository. The board
    works on the project's folder.
-3. Press **Run agent** on an item, or ask the orchestrator to make cards.
-4. **To do** collects what needs you: questions, reviews, stuck cards and your own cards. **Land** merges a card into the
-   base branch. **Request changes** sends it back to its agent.
+3. Press **Run agent** on an item, pick a preset or write your own prompt, or ask the orchestrator to make cards.
+4. **To do** collects what needs you: questions, reviews, stuck cards and your own cards. **Mark done** finishes a card. **Request changes** sends it back to its agent.
 
 **Orchestrator**, at the top right of a board, is one agent for the whole board, in one session that goes on. Tell it what
 you want ("work through the backlog and tell me what came of it"), . It makes cards and works through them in **runs**: the board starts the cards, a few at once, and tells it
 when one is offered, asks, gets stuck or is done. It may send work back (three times, then a person looks), answer agents'
-questions, and land cards where the board lets agents land. What it goes by is yours to write: the pencil opens its
+questions. What it goes by is yours to write: the pencil opens its
 instructions, like an AGENTS.md that agents can't change.
 
 **Changes**: the numbers on a card (3 files +8 −6) open everything it changed on one page, uncommitted work too. Press **+**
 beside a line, or drag over several, to comment. Comments wait until you press **Request changes** (or answer the card in
-any other way) and go to the agent together. **Viewed** folds a file until it changes again. After landing, the same page
-shows what landed. While an agent works, the page says when there is more to show. Files over 300 kB and binary ones are
+any other way) and go to the agent together. **Viewed** folds a file until it changes again. While an agent works, the page says when there is more to show. Files over 300 kB and binary ones are
 listed, not shown.
 
 **Inbox** has every request in Pi that waits for you, of cards or not, and answers them in place.
@@ -41,7 +40,7 @@ The arrow keys move between cards, Enter opens one, Escape closes it.
 | Backlog | Nothing exists yet but the card |
 | Working | It has a branch, a worktree and a session; a person's own card has none of them |
 | Review | The agent offers its work |
-| Done | Landed. The worktree and branch are gone, the session moved to the project folder |
+| Done | The worktree is gone, the session moved to the project folder, and what wasn't merged stays on the branch |
 
 **Abandoned**, the last column, is for cards you give up. Drop one there or pick **Abandon** in its menu: its agent stops, the
 worktree goes, and unfinished work stays on the card's branch. A card that waits for it still waits. **Take it up again** puts
@@ -59,7 +58,7 @@ shows in To do.
 ## Settings of a board
 
 The board's instructions, folder, how many agents work at once, pause, whether finished sessions are archived, and its
-columns. A card lands as one commit on the repository's default branch, locally, when a person says so. Its worktree goes
+columns. A card's worktree goes
 in `.worktrees` in the project, kept out of `git status`.
 
 ## Where agents run
@@ -100,8 +99,8 @@ status. An item closed or merged since shows under Done.
 `kanban` (`tools.kanban__progress()`), for every session at or below a place with a board:
 
 - `make`, `cards`, `card`, `create`, `edit`, `start`, `comment`, `attach`, `attachment`
-- in the board's orchestrator: `run`, `send-back`, `note` (a comment on lines), `answer`, and `land-card` where the board allows it
-- on the card a session belongs to: `progress`, `ready`, `block`, `finish`, and `land` where the board allows it
+- in the board's orchestrator: `run`, `send-back`, `note` (a comment on lines), `answer`
+- on the card a session belongs to: `progress`, `ready`, `block`, `finish`
 
 ## Who may do what
 
@@ -109,15 +108,14 @@ status. An item closed or merged since shows under Done.
 | --- | --- |
 | Viewer | read cards, threads and files |
 | Participant | make and change cards, comment, start, request changes |
-| Editor | land, archive, change settings |
+| Editor | mark done, archive, change settings |
 
 Agents can't change settings, archive cards or discard work.
 
 ## What it never does
 
-- Merge in the project folder: conflicts and checks happen in the card's worktree.
-- Overwrite your uncommitted changes: git refuses the landing if they overlap, and the card says which files.
-- Remove work that didn't land without a person's yes. Ignored files that look like yours (`.env`, databases) are named
+- Merge, push or open a pull request by itself.
+- Delete commits or uncommitted work without a person's yes. Ignored files that look like yours (`.env`, databases) are named
   before they go, unless they equal the project's.
 
 ## Limits

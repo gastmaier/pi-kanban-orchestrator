@@ -593,7 +593,7 @@ export const BoardKind = BoardKindV4.evolve(
 export type BoardId = IdOf<typeof BoardKind>;
 export const BoardId = str<BoardId>();
 
-/** An agent offers its card: a person lands it or says what to change. Its answer doesn't wake the agent. */
+/** An agent offers its card: a person marks it done or says what to change. Its answer doesn't wake the agent. */
 export const Review = boardPlugin.request("review", {
 	version: 1,
 	input: obj({ board: BoardId, card: CardId, number: int(), title: str(), summary: str() }),
@@ -604,5 +604,5 @@ export const Review = boardPlugin.request("review", {
 	notice: false,
 	title: messages.message("reviewTitle"),
 	describe: ({ number, title }) => `#${number} ${title}`,
-	waiting: "Waiting for a person to land the card or ask for changes",
+	waiting: "Waiting for a person to mark the card done or ask for changes",
 });

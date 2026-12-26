@@ -20,13 +20,12 @@ import {
 	create,
 	edit,
 	finish,
-	land,
 	make,
 	progress,
 	ready,
 	start,
 } from "./worker/card-tools.ts";
-import { answer, landFor, note, run, sendBack } from "./worker/orchestrator-tools.ts";
+import { answer, note, run, sendBack } from "./worker/orchestrator-tools.ts";
 
 export default defineFacet((host, self) => {
 	serveCardAgent(host);
@@ -51,14 +50,13 @@ export default defineFacet((host, self) => {
 			/** What the orchestrator goes by, in every request: its memory is the board, not the conversation. */
 			const leading = (): string | undefined => {
 				for (const { ref, thing } of things) {
-					const { orchestrator, cards, runs, info } = ref;
+					const { orchestrator, cards, runs } = ref;
 					if (orchestrator?.value.session !== session || cards === undefined) continue;
 					return orchestratorSection({
 						board: thing,
 						guide: orchestrator.value.guide,
 						runs: runs?.value ?? [],
 						cards: cards.value,
-						mayLand: info?.value.config.agentsLand === true,
 					});
 				}
 				return undefined;
@@ -109,17 +107,15 @@ function boardTools(here: SessionObjects["here"]) {
 		ready(),
 		block(),
 		finish(),
-		land(),
 		run(),
 		sendBack(),
 		answer(),
-		landFor(),
 		note(),
 	].map((tool) => ({ ...tool, name: `${NAMESPACE}__${tool.name.replaceAll("-", "_")}`, namespace }));
 }
 
-const INSTRUCTIONS = `A board has four stages: backlog, working, review, done. A started card gets a session of its own whose agent works in a git worktree on a branch; people look at what it offers and land it. A card in the column \`abandoned\` was given up by people: it is over, but not done, and cards waiting for it still wait. Leave it alone.
+const INSTRUCTIONS = `A board has four stages: backlog, working, review, done. A started card gets a session of its own whose agent works in a git worktree on a branch; people look at what it offers and mark it done. A card in the column \`abandoned\` was given up by people: it is over, but not done, and cards waiting for it still wait. Leave it alone.
 
-To split up work, make several cards in one create call. Say in each description everything its agent needs: it reads the card, not your conversation. Use blockedBy for real dependencies only (\`#1\` is the first card of the same call); a card starts from what its blockers landed. begin is \`now\`, \`when-unblocked\` or \`backlog\` (a person decides): choose \`now\` only for work you were asked to get done. The board lets only a few agents work at once and queues the rest by itself, so never wait for a place or start cards in portions.
+To split up work, make several cards in one create call. Say in each description everything its agent needs: it reads the card, not your conversation. Use blockedBy for real dependencies only (\`#1\` is the first card of the same call); a card starts once its blockers are done. begin is \`now\`, \`when-unblocked\` or \`backlog\` (a person decides): choose \`now\` only for work you were asked to get done. The board lets only a few agents work at once and queues the rest by itself, so never wait for a place or start cards in portions.
 
-On your own card: progress while you work, attach and ready when it can be landed, block when other cards must be done first, finish when there is nothing to land. Always end by one of ready, block, finish or by asking a person.`;
+On your own card: progress while you work, attach and ready when it can be reviewed, block when other cards must be done first, finish when there is nothing to review. Always end by one of ready, block, finish or by asking a person.`;

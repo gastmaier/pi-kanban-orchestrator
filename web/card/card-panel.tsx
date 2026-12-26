@@ -254,7 +254,7 @@ function Needs({ held, card, detail, run }: { held: BoardHeld; card: Card; detai
 	const { write, manage } = held.can;
 	const [asking, setAsking] = useState(false);
 	const problem = card.problem;
-	const review = card.stage === "review" && problem === null && (card.job === null || card.job.kind === "pr");
+	const review = card.stage === "review" && problem === null && card.job === null;
 	const offered = detail?.entries.findLast((entry) => entry.kind === "review");
 	const pictures = detail?.files.filter((file) => offered !== undefined && file.entry === offered.id) ?? [];
 	const land = (label: string) =>
@@ -328,12 +328,11 @@ function Needs({ held, card, detail, run }: { held: BoardHeld; card: Card; detai
 					</div>
 				)}
 				<FileList files={pictures} held={held} />
-				{card.pr === "" ? null : <PullRequest url={card.pr} />}
 				{asking ? (
 					<Changes card={card} close={() => setAsking(false)} held={held} />
 				) : (
 					<div className={styles.buttons}>
-						{card.job === null ? land(t(card.branch === "" ? "markDone" : "landIt")) : null}
+						{land(t("markDone"))}
 						{write === undefined || card.session === null ? null : (
 							<Button data-changes="" hierarchy="secondary" onClick={() => setAsking(true)}>
 								{t("requestChanges")}
@@ -395,16 +394,6 @@ function Needs({ held, card, detail, run }: { held: BoardHeld; card: Card; detai
 			</div>
 		);
 	return null;
-}
-
-function PullRequest({ url }: { url: string }) {
-	const t = useT();
-	// Only a web address becomes a link.
-	return url.startsWith("https://") ? (
-		<a className={styles.link} href={url} rel="noreferrer" target="_blank">
-			{t("pullRequest")} {url.split("/").at(-1)}
-		</a>
-	) : null;
 }
 
 /** What should change: words and pictures, sent to the agent as one message. */
@@ -703,23 +692,6 @@ function Facts({
 					<dt>{t("branch")}</dt>
 					<dd>
 						<code title={card.worktree}>{card.branch}</code>
-					</dd>
-				</>
-			)}
-			{card.landed === null ? null : (
-				<>
-					<dt>{t("stage_done")}</dt>
-					<dd>
-						{t("landedIn", card.landed.base, card.landed.commit.slice(0, 10))}
-						{card.landed.note === "" ? null : <p className={styles.quiet}>{card.landed.note}</p>}
-					</dd>
-				</>
-			)}
-			{card.pr === "" ? null : (
-				<>
-					<dt>{t("pullRequest")}</dt>
-					<dd>
-						<PullRequest url={card.pr} />
 					</dd>
 				</>
 			)}

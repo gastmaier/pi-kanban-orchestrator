@@ -78,7 +78,7 @@ type ReviewProps = RequestFormProps<
 	{ land: true } | { land: false; text: string }
 >;
 
-/** A review where Roam shows requests: land it, say what to change, or go and look at the card. */
+/** A review where Roam shows requests: mark it done, say what to change, or go and look at the card. */
 function ReviewForm({ input, workspace, canAnswer, pending, answer }: ReviewProps) {
 	const t = useT();
 	const links = useLinks();
@@ -103,7 +103,7 @@ function ReviewForm({ input, workspace, canAnswer, pending, answer }: ReviewProp
 				{text === undefined ? (
 					<>
 						<Button disabled={off} hierarchy="primary" onClick={() => void answer({ land: true })}>
-							{t("landIt")}
+							{t("markDone")}
 						</Button>
 						<Button disabled={off} hierarchy="secondary" onClick={() => setText("")}>
 							{t("requestChanges")}

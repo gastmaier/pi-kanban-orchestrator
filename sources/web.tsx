@@ -18,8 +18,15 @@ import { type Agent, FOLDER_LINE, inWorkspace, type Filter, type Item, itemOf, r
 const FRESH_MS = 5 * 60_000;
 const READ = ["sources"] as const;
 
-/** How each kind of item is worked on, and how its card is left. Written as a person asks: what to do. */
-function task(item: Item): string {
+type Preset = "review" | "resolve" | "fix" | "investigate";
+
+const presetsOf = (item: Item): readonly Preset[] => (item.pull ? ["review", "resolve"] : ["fix", "investigate"]);
+
+/** The one an item starts with: someone else's pull request is reviewed, yours has its reviews resolved. */
+const firstOf = (item: Item): Preset => (!item.pull ? "fix" : item.mine ? "resolve" : "review");
+
+/** What each preset asks, and how its card is left. Written as a person asks: what to do. */
+function task(item: Item, preset: Preset): string {
 	const api = `http://api.github.com.localhost/repos/${item.repo}`;
 	const clone = `the working directory, a clone of http://git.github.com.localhost/${item.repo} (clone it there if it holds none yet)`;
 	const reviews =
@@ -30,25 +37,31 @@ function task(item: Item): string {
 	const checks =
 		`- ${api}/commits/<head sha>/check-runs, and ${api}/check-runs/<id>/annotations for each run with annotations ` +
 		`(on a 403, use ${api}/actions/runs?head_sha=<head sha> and each run's /jobs)`;
-	if (!item.pull)
+	if (preset === "investigate")
+		return (
+			`Read ${api}/issues/${item.number} and its /comments with curl. Find the cause in ${clone}.\n\n` +
+			"Then close the card with `finish`: say what the cause is, how you know, and how you would fix it."
+		);
+	if (preset === "fix")
 		return (
 			`Read ${api}/issues/${item.number} and its /comments with curl. Find the cause and fix it in ${clone}, in a git ` +
 			"worktree on a new branch, and commit the fix.\n\n" +
 			"Then offer the card with `ready`: say what you changed and where the worktree is. I will tell you when to " +
 			"`git push` and open the pull request."
 		);
-	if (!item.mine)
+	if (preset === "review")
 		return (
 			`Review this pull request. Read it with curl:\n${reviews}\n${checks}\n\n` +
 			"Then close the card with `finish`, with your review as the summary, ready for me to submit."
 		);
 	return (
-		"Address the reviews of my pull request and make its checks pass: every review comment and suggestion, every " +
-		`failing check and every annotation.\n\nRead them with curl:\n${reviews}\n${checks}\n\n` +
+		"Address the reviews of this pull request and make its checks pass: every review comment and suggestion, every " +
+		`failing check, annotation and finding.\n\nRead them with curl:\n${reviews}\n${checks}\n` +
+		`- ${api}/code-scanning/alerts?ref=refs/pull/${item.number}/head (findings, where code scanning is on)\n\n` +
 		`Make the changes in ${clone}, in a git worktree on the pull request's branch. Commit each change with ` +
 		"`git commit --fixup=<sha>`, naming the commit of the branch it belongs to; give a change that belongs to none a " +
 		"commit of its own. Keep the fixups separate for now.\n\n" +
-		"Then offer the card with `ready`: list each comment, failure and annotation with the commit that resolves it, or " +
+		"Then offer the card with `ready`: list each comment, failure, annotation and finding with the commit that resolves it, or " +
 		"your reason to leave it, note anything you were unable to read, and give the worktree's path.\n\n" +
 		"I will reply `autosquash` (run `git rebase -i --autosquash` from the merge base, accepting the todo list, and show " +
 		"me the result), `git push` (push the branch; after an autosquash, with `--force-with-lease`), or with more changes."
@@ -56,8 +69,8 @@ function task(item: Item): string {
 }
 
 /** What the person is offered to tell a card's agent. The item's address goes before it: the card is found by that. */
-const assignment = (item: Item) =>
-	`${item.pull ? "Pull request" : "Issue"} ${item.repo}#${item.number}: ${item.title}\n\n${task(item)}`;
+const assignment = (item: Item, preset: Preset) =>
+	`${item.pull ? "Pull request" : "Issue"} ${item.repo}#${item.number}: ${item.title}\n\n${task(item, preset)}`;
 
 export type GitHubItems = {
 	/** The filters, and what went wrong. */
@@ -300,7 +313,7 @@ function Prompt({
 	onClose: () => void;
 }) {
 	const t = useT();
-	const [prompt, setPrompt] = useState(() => assignment(item));
+	const [prompt, setPrompt] = useState(() => assignment(item, firstOf(item)));
 	const project = useProject(root);
 	const [folder, setFolder] = useState(() => `~/work/${item.repo.split("/")[1]}`);
 	const dialog = useRef<HTMLDialogElement>(null);
@@ -321,6 +334,19 @@ function Prompt({
 					value={folder}
 				/>
 			</label>
+			<div className={styles.buttons}>
+				{presetsOf(item).map((preset) => (
+					<button
+						aria-pressed={prompt === assignment(item, preset)}
+						className={styles.example}
+						key={preset}
+						onClick={() => setPrompt(assignment(item, preset))}
+						type="button"
+					>
+						{t(`preset_${preset}`)}
+					</button>
+				))}
+			</div>
 			<textarea
 				aria-label={t("sourcesPrompt")}
 				className={styles.field}

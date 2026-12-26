@@ -210,7 +210,7 @@ export function ChangesPage({ held, card: id, onClose }: { held: BoardHeld; card
 						hierarchy="primary"
 						onClick={() => void action.run((ctx) => manage.land({ card: id }, ctx))}
 					>
-						{t("landIt")}
+						{t("markDone")}
 					</Button>
 				) : null}
 			</header>

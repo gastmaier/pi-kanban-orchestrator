@@ -808,6 +808,10 @@
 	border-color: var(--semantic-color-border-primary);
 }
 
+.example[aria-pressed="true"] {
+	border-color: var(--semantic-color-focus-ring);
+}
+
 /* ---------- writing ---------- */
 
 .composer {

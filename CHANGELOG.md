@@ -2,6 +2,8 @@
 
 ### Added
 
+- Run agent has presets that fill the prompt: Review and Resolve reviews for a pull request, Fix and Investigate for an
+  issue.
 - Run agent and the first message to the orchestrator pick the workspace (project) the session is made in, so one
   board at the top can serve every project. Above a session's own project, only its cards' agents and its
   orchestrator may use a board.
@@ -15,6 +17,8 @@
 
 ### Changed
 
+- Land is gone: the board merges nothing and opens no pull request. A person marks a card done; a worktree's commits and
+  uncommitted changes stay on its branch. Agents push their own work.
 - Board settings no longer ask for checks before landing, worktree setup and folder, landing branch, land shape,
   publishing or whether agents may land: a board uses the defaults.
 - The new-card field at the top of a board is gone.
