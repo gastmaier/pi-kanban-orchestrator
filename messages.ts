@@ -6,9 +6,9 @@ export const messages = boardPlugin.messages({
 
 		tickSources: "Read GitHub",
 		sourcesNoMachine: "This place works on no machine. Choose one in its session defaults.",
-		sourcesReading: "Reading GitHub…",
+		sourcesReading: "Fetching…",
 		sourcesRefresh: "Refresh",
-		sourcesUpdated: (when: string) => (when === "" ? "GitHub read just now" : `GitHub read ${when} ago`),
+		sourcesUpdated: (when: string) => (when === "" ? "Fetched just now" : `Fetched ${when} ago`),
 		sourcesSearch: "Filter by title or repository",
 		sourcesFilters: "Filters",
 		sourcesSource: "Source",
