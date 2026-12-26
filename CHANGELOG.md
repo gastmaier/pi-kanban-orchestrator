@@ -17,6 +17,7 @@
 
 ### Changed
 
+- The search and the filters are one line that scrolls sideways, also on a phone.
 - Filter the board's items by type: pull requests or issues.
 - What you created and what is asked of you are separate choices of the role filter; the board opens on yours.
 - A stacked pull request shows its stack, and its agent is told of it.

@@ -63,7 +63,7 @@ export function BoardScreen({
 	const [undo, setUndo] = useState<Undo>();
 	const [archive, setArchive] = useState(false);
 	const byId = byIdOf(held);
-	const github = useGitHub(workspace, board, held, stored, narrow, onOpen);
+	const github = useGitHub(workspace, board, held, stored, onOpen);
 	const cards = useMemo(() => {
 		const base = drag === undefined ? stored : drag.frozen;
 		return moving.size === 0 ? base : base.map((card) => ({ ...card, ...moving.get(card.id) }));

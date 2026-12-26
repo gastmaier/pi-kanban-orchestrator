@@ -108,7 +108,6 @@ export function useGitHub(
 	board: ThingId,
 	held: BoardHeld,
 	cards: readonly Card[],
-	narrow: boolean,
 	onOpen: (card: CardId) => void,
 ): GitHubItems {
 	const t = useT();
@@ -189,7 +188,7 @@ export function useGitHub(
 	// Nothing configured, or not yours to read: the board as it was.
 	const none = read === undefined || (snapshot !== null && snapshot.sources.length === 0);
 	const controls = (
-		<div className={styles.boardHead} style={{ flexWrap: "wrap" }}>
+		<div aria-label={t("sourcesFilters")} className={styles.filters} role="group">
 			<input
 				aria-label={t("sourcesSearch")}
 				className={styles.select}
@@ -259,14 +258,7 @@ export function useGitHub(
 	return {
 		bar: none ? null : (
 			<>
-				{narrow ? (
-					<details>
-						<summary className={styles.quiet}>{t("sourcesFilters")}</summary>
-						{controls}
-					</details>
-				) : (
-					controls
-				)}
+				{controls}
 				<ErrorLine text={reading.error ?? starting.error} />
 				{snapshot?.sources
 					.filter((source) => source.error !== "" || source.more)

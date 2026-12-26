@@ -10,7 +10,7 @@ export const messages = boardPlugin.messages({
 		sourcesRefresh: "Refresh",
 		sourcesUpdated: (when: string) => (when === "" ? "GitHub read just now" : `GitHub read ${when} ago`),
 		sourcesSearch: "Filter by title or repository",
-		sourcesFilters: "GitHub filters",
+		sourcesFilters: "Filters",
 		sourcesSource: "Source",
 		sourcesType: "Type",
 		sourcesTypeAny: "All types",

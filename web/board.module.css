@@ -173,6 +173,22 @@
 	font: var(--semantic-typography-heading-app-5);
 }
 
+/* The search and the filters in one line, scrolled sideways where they don't fit. */
+.filters {
+	display: flex;
+	flex: none;
+	gap: var(--semantic-dimension-space-gap-small);
+	align-items: center;
+	padding-block: 2px;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	scrollbar-width: none;
+}
+
+.filters > * {
+	flex: none;
+}
+
 .badge {
 	padding: 0.125rem 0.5rem;
 	border-radius: 999px;
@@ -1280,7 +1296,8 @@ textarea.title:focus {
 	}
 
 	.composer textarea,
-	.field {
+	.field,
+	.filters .select {
 		/* iOS zooms into a field with smaller words. */
 		font-size: 16px;
 	}
