@@ -1668,3 +1668,16 @@ textarea.title:focus {
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
 }
+
+/* A card's row in the window's title bar. */
+.titleCard {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+/* The card as a view of its agent's session. */
+.cardView {
+	block-size: 100%;
+	overflow-y: auto;
+}

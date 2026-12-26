@@ -16,10 +16,12 @@ import {
 	useWorkspace,
 	ViewColumn2Icon,
 } from "@earendil-works/pi-roam/v1/web";
+import { SessionParts } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type HomeTileProps, homePart, type PixelGlyph } from "@earendil-works/pi-roam/v1/web/home";
 import { useLayoutEffect, useState } from "react";
 import { BoardApp, BoardKind, BoardView, Review } from "./contract.ts";
 import { messages } from "./messages.ts";
+import { cardParts } from "./web/card/card-view.tsx";
 import { boardPlugin } from "./plugin.ts";
 import { BoardsApp } from "./web/app/app.tsx";
 import { Board } from "./web/app/board-page.tsx";
@@ -54,6 +56,7 @@ export default defineFacet((_host, self) => {
 		make: { component: BoardMake },
 		settings: { component: SettingsPart, read: BOARD_READ },
 	});
+	self.contribute(SessionParts, cardParts);
 	requestForm(self, Review, ReviewForm);
 	homePart(self, { slot: "tile", part: boardPlugin.id("app"), component: BoardTile });
 	self.contribute(Translations, messages.translations);

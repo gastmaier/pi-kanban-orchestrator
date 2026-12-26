@@ -22,6 +22,8 @@ export const messages = boardPlugin.messages({
 		sourcesMore: "More than could be shown; only the latest are here.",
 		sourcesPrompt: "What the agent is told",
 		sourcesIssue: "Issue",
+		cardView: "Card",
+		noCardHere: "No card belongs to this session.",
 		sourcesAgent: "Agent status",
 		agent_any: "Any agent status",
 		agent_running: "Agent running",

@@ -16,6 +16,7 @@ import {
 	useNarrowViewport,
 	usePageSlot,
 } from "@earendil-works/pi-roam/v1/web";
+import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
 import { SessionFrame } from "@earendil-works/pi-roam/v1/web/coding";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { Card, CardDetail, CardId, Entry } from "../../contract.ts";
@@ -75,7 +76,6 @@ export function CardPanel({ held, workspace, board, card: id, onClose, onOpen }:
 	const [wide, setWide] = usePageSlot(Wide);
 	const narrow = useNarrowViewport();
 	const action = useAction(held);
-	const { detail, error } = useDetail(held, card);
 	const mark = card === undefined ? undefined : shownOf(card, byId, t);
 	// An open question is answered where it was asked.
 	const asks = mark?.mark === "asking";
@@ -93,9 +93,8 @@ export function CardPanel({ held, workspace, board, card: id, onClose, onOpen }:
 	const both = wide && !narrow;
 	const manage = held.can.manage;
 	const session = card.session;
-	return (
-		<aside aria-label={card.title} className={styles.panel} data-wide={both ? "" : undefined} data-panel={card.id}>
-			<PanelHead onClose={onClose}>
+	const head = (
+		<>
 				<span className={styles.number}>#{card.number}</span>
 				{mark.label === undefined ? null : (
 					<span className={styles.mark} data-tone={mark.tone}>
@@ -141,29 +140,34 @@ export function CardPanel({ held, workspace, board, card: id, onClose, onOpen }:
 						{both ? <DockToRightIcon /> : <OpenInFullIcon />}
 					</button>
 				)}
+		</>
+	);
+	// Widened, the session takes the panel whole: the card is one of its views, and the card's row goes in the title bar.
+	if (both && session !== null)
+		return (
+			<aside aria-label={card.title} className={styles.panel} data-wide="" data-panel={card.id}>
+				<TitleBarItem id="mitsuhiko.kanbanestrator.card">
+					<div className={styles.titleCard}>
+						{head}
+						<button aria-label={t("close")} className={styles.iconButton} onClick={onClose} type="button">
+							<CloseIcon />
+						</button>
+					</div>
+				</TitleBarItem>
+				<div className={styles.session}>
+					<SessionFrame key={session} session={session} />
+				</div>
+			</aside>
+		);
+	return (
+		<aside aria-label={card.title} className={styles.panel} data-wide={both ? "" : undefined} data-panel={card.id}>
+			<PanelHead onClose={onClose}>
+				{head}
 			</PanelHead>
 			<div className={styles.panelBody}>
 				{both || session === null || tab === "card" ? (
 					<div className={styles.details}>
-						<ErrorLine text={action.error ?? error} />
-						<Title card={card} held={held} key={`title-${card.id}`} run={run} />
-						<ChangeLink board={board} card={card} held={held} workspace={workspace} />
-						{itemOf(card.excerpt) === undefined ? null : <GitHubCard card={card} held={held} key={`github-${card.id}`} />}
-						<Needs card={card} detail={detail} held={held} key={`needs-${card.id}`} run={run} />
-						{itemOf(card.excerpt) === undefined ? (
-							<Words card={card} detail={detail} held={held} key={`words-${card.id}`} />
-						) : (
-							// The card is about its pull request: what the agent was told is one fold away.
-							<details className={styles.prompted}>
-								<summary>{t("sourcesPrompt")}</summary>
-								<Words card={card} detail={detail} held={held} key={`words-${card.id}`} />
-							</details>
-						)}
-						<Facts byId={byId} card={card} held={held} onOpen={onOpen} run={run} />
-						<Thread byId={byId} card={card} detail={detail} held={held} key={`thread-${card.id}`} />
-						{isDone(card) && held.can.write !== undefined ? (
-							<FollowUp card={card} held={held} onOpen={onOpen} />
-						) : null}
+						<CardDetails board={board} card={card} held={held} onOpen={onOpen} workspace={workspace} />
 					</div>
 				) : null}
 				{both || (session !== null && tab === "agent") ? (
@@ -178,6 +182,53 @@ export function CardPanel({ held, workspace, board, card: id, onClose, onOpen }:
 			</div>
 		</aside>
 	);
+}
+
+/** Everything of a card but its agent: what it is about, what it asks, its facts and its thread. */
+export function CardDetails({
+	held,
+	workspace,
+	board,
+	card,
+	onOpen,
+}: {
+	held: BoardHeld;
+	workspace: WorkspaceId;
+	board: ThingId;
+	card: Card;
+	onOpen: (card: CardId) => void;
+}) {
+	const byId = byIdOf(held);
+	const action = useAction(held);
+	const { detail, error } = useDetail(held, card);
+	const run: Run = (call) => void action.overlap(call);
+	const item = itemOf(card.excerpt);
+	return (
+		<>
+			<ErrorLine text={action.error ?? error} />
+			<Title card={card} held={held} key={`title-${card.id}`} run={run} />
+			<ChangeLink board={board} card={card} held={held} workspace={workspace} />
+			{item === undefined ? null : <GitHubCard card={card} held={held} key={`github-${card.id}`} />}
+			<Needs card={card} detail={detail} held={held} key={`needs-${card.id}`} run={run} />
+			{item === undefined ? (
+				<Words card={card} detail={detail} held={held} key={`words-${card.id}`} />
+			) : (
+				// The card is about its pull request: what the agent was told is one fold away.
+				<details className={styles.prompted}>
+					<PromptSummary />
+					<Words card={card} detail={detail} held={held} key={`words-${card.id}`} />
+				</details>
+			)}
+			<Facts byId={byId} card={card} held={held} onOpen={onOpen} run={run} />
+			<Thread byId={byId} card={card} detail={detail} held={held} key={`thread-${card.id}`} />
+			{isDone(card) && held.can.write !== undefined ? <FollowUp card={card} held={held} onOpen={onOpen} /> : null}
+		</>
+	);
+}
+
+function PromptSummary() {
+	const t = useT();
+	return <summary>{t("sourcesPrompt")}</summary>;
 }
 
 function PanelHead({ onClose, children }: { onClose: (() => void) | undefined; children?: ReactNode }) {
