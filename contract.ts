@@ -571,24 +571,20 @@ const BoardKindV4 = BoardKindV3.evolve((e) =>
 		}),
 );
 /** Version 5: GitHub's items beside the cards, read with the machine's tokens and so for Editors. */
-const BoardKindV5 = BoardKindV4.evolve(
+/** Version 5: GitHub's items beside the cards, and deleting a card once nothing of it is on disk. */
+export const BoardKind = BoardKindV4.evolve(
 	(e) =>
 		e
 			.addState("sources", nullable(Snapshot))
 			.addMethod("readSources", obj({}), nul())
-			.addTick("github", { label: messages.message("tickSources"), gives: ["sources", "readSources"] }),
+			.addMethod("readItem", obj(one), Detail)
+			.addMethod("removeCard", obj(one), nul())
+			.addTick("github", {
+				label: messages.message("tickSources"),
+				gives: ["sources", "readSources", "readItem"],
+			})
+			.changeTick("manage", { gives: ["read", "land", "archive", "setResponsible", "removeCard"] }),
 	{ for: { github: "people" }, atLeast: { github: editor } },
-);
-
-/** Version 6: a card can be deleted once nothing of it is on disk. */
-const BoardKindV6 = BoardKindV5.evolve((e) =>
-	e
-		.addMethod("removeCard", obj(one), nul())
-		.changeTick("manage", { gives: ["read", "land", "archive", "setResponsible", "removeCard"] }),
-);
-/** Version 7: a card reads its own pull request or issue. */
-export const BoardKind = BoardKindV6.evolve((e) =>
-	e.addMethod("readItem", obj(one), Detail).changeTick("github", { gives: ["sources", "readSources", "readItem"] }),
 );
 export type BoardId = IdOf<typeof BoardKind>;
 export const BoardId = str<BoardId>();
