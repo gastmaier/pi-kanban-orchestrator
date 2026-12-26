@@ -189,6 +189,15 @@
 	flex: none;
 }
 
+/* A filter's name, then what it is set to. */
+.filter {
+	display: inline-flex;
+	gap: 0.375rem;
+	align-items: center;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
 .fetched {
 	display: inline-flex;
 	gap: 0.25rem;

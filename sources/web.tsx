@@ -209,54 +209,62 @@ export function useGitHub(
 				type="search"
 				value={words}
 			/>
-			<select
-				aria-label={t("sourcesSource")}
-				className={styles.select}
-				onChange={(event) =>
-					setFilter({ ...filter, source: event.target.value === "*" ? undefined : event.target.value })
-				}
-				value={filter.source ?? "*"}
-			>
-				<option value="*">{t("sourcesAll")}</option>
-				{snapshot?.sources.map((source) => (
-					<option key={source.owner} value={source.owner}>
-						{name(source.owner)}
-					</option>
-				))}
-			</select>
-			<select
-				aria-label={t("sourcesType")}
-				className={styles.select}
-				onChange={(event) => setType(event.target.value as typeof type)}
-				value={type}
-			>
-				<option value="any">{t("sourcesTypeAny")}</option>
-				<option value="pull">{t("sourcesTypePull")}</option>
-				<option value="issue">{t("sourcesTypeIssue")}</option>
-			</select>
-			<select
-				aria-label={t("sourcesRole")}
-				className={styles.select}
-				onChange={(event) => setFilter({ ...filter, role: event.target.value as Filter["role"] })}
-				value={filter.role}
-			>
-				<option value="mine">{t("sourcesRoleMine")}</option>
-				<option value="asked">{t("sourcesRoleAsked")}</option>
-				<option value="all">{t("sourcesRoleAll")}</option>
-			</select>
-			<select
-				aria-label={t("sourcesAgent")}
-				className={styles.select}
-				onChange={(event) => setAgent(event.target.value as Agent | "any")}
-				value={agent}
-			>
-				<option value="any">{t("agent_any")}</option>
-				{AGENTS.map((each) => (
-					<option key={each} value={each}>
-						{t(`agent_${each}`)}
-					</option>
-				))}
-			</select>
+			<label className={styles.filter}>
+				{t("sourcesSource")}
+				<select
+					className={styles.select}
+					onChange={(event) =>
+						setFilter({ ...filter, source: event.target.value === "*" ? undefined : event.target.value })
+					}
+					value={filter.source ?? "*"}
+				>
+					<option value="*">{t("sourcesAll")}</option>
+					{snapshot?.sources.map((source) => (
+						<option key={source.owner} value={source.owner}>
+							{name(source.owner)}
+						</option>
+					))}
+				</select>
+			</label>
+			<label className={styles.filter}>
+				{t("sourcesType")}
+				<select
+					className={styles.select}
+					onChange={(event) => setType(event.target.value as typeof type)}
+					value={type}
+				>
+					<option value="any">{t("sourcesTypeAny")}</option>
+					<option value="pull">{t("sourcesTypePull")}</option>
+					<option value="issue">{t("sourcesTypeIssue")}</option>
+				</select>
+			</label>
+			<label className={styles.filter}>
+				{t("sourcesRole")}
+				<select
+					className={styles.select}
+					onChange={(event) => setFilter({ ...filter, role: event.target.value as Filter["role"] })}
+					value={filter.role}
+				>
+					<option value="mine">{t("sourcesRoleMine")}</option>
+					<option value="asked">{t("sourcesRoleAsked")}</option>
+					<option value="all">{t("sourcesRoleAll")}</option>
+				</select>
+			</label>
+			<label className={styles.filter}>
+				{t("sourcesAgent")}
+				<select
+					className={styles.select}
+					onChange={(event) => setAgent(event.target.value as Agent | "any")}
+					value={agent}
+				>
+					<option value="any">{t("agentIs_any")}</option>
+					{AGENTS.map((each) => (
+						<option key={each} value={each}>
+							{t(`agentIs_${each}`)}
+						</option>
+					))}
+				</select>
+			</label>
 			<Button
 				aria-label={fetched}
 				disabled={reading.pending}
