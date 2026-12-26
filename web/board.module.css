@@ -1522,6 +1522,33 @@ textarea.title:focus {
 	inline-size: 11rem;
 }
 
+/* The board is what scrolls, as one: its columns are as long as their cards, under names that stay in sight. */
+.board {
+	min-block-size: 0;
+	overflow: auto;
+}
+
+.board .columns {
+	flex: 1 0 auto;
+	overflow: visible;
+}
+
+.board .column {
+	min-block-size: auto;
+}
+
+.board .column h2 {
+	position: sticky;
+	inset-block-start: calc(-1 * var(--semantic-dimension-space-padding-large));
+	z-index: 1;
+	background: var(--semantic-color-background-canvas);
+}
+
+.board .cards {
+	flex: none;
+	overflow: visible;
+}
+
 @media (max-width: 48rem) {
 	.board,
 	.todoList,
@@ -1532,6 +1559,10 @@ textarea.title:focus {
 
 	.board {
 		padding-block-end: 0;
+	}
+
+	.board .column h2 {
+		inset-block-start: -0.75rem;
 	}
 
 	.columns {
