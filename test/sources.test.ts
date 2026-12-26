@@ -37,9 +37,12 @@ describe("sources", () => {
 		assert.equal(stageOf({ ...item, pull: false }), "backlog");
 		assert.equal(stageOf({ ...item, mine: false, asked: true, draft: true }), "review");
 		assert.equal(shows(item, { source: "x", role: "all" }), false);
-		assert.equal(shows(item, { source: undefined, role: "review" }), false);
-		assert.equal(shows(item, { source: "", role: "me" }), true);
-		assert.equal(shows({ ...item, mine: false, asked: true }, { source: undefined, role: "me" }), false);
+		assert.equal(shows(item, { source: undefined, role: "asked" }), false);
+		assert.equal(shows(item, { source: "", role: "mine" }), true);
+		const theirs = { ...item, mine: false, asked: true };
+		assert.equal(shows(theirs, { source: undefined, role: "mine" }), false);
+		assert.equal(shows(theirs, { source: undefined, role: "asked" }), true);
+		assert.equal(shows({ ...theirs, asked: false, assigned: true }, { source: undefined, role: "asked" }), true);
 	});
 
 	it("chains pull requests whose base is another's head, up to a fork", () => {

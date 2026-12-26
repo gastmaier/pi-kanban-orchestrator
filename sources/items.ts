@@ -41,14 +41,17 @@ export const rankOf = (item: Item): number =>
 export type Filter = {
 	/** `undefined`: every source. */
 	readonly source: string | undefined;
-	/** `me`: yours, assigned or asked of you by name; `review`: every review asked of you, teams' too. */
-	readonly role: "me" | "review" | "all";
+	/**
+	 * `mine`: what you wrote. `asked`: others' work that waits on you, a review asked of you (a team of yours too) or
+	 * assigned to you. The two sides of `adi_project_manager --role`.
+	 */
+	readonly role: "mine" | "asked" | "all";
 };
 
 export function shows(item: Item, filter: Filter): boolean {
 	if (filter.source !== undefined && item.source !== filter.source) return false;
-	if (filter.role === "me") return item.mine || item.assigned || item.direct;
-	return filter.role === "all" || item.asked;
+	if (filter.role === "mine") return item.mine;
+	return filter.role === "all" || (!item.mine && (item.asked || item.assigned));
 }
 
 /** A pull request's branches, each as `owner/name:branch`. */

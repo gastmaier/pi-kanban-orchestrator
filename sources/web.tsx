@@ -123,7 +123,7 @@ export function useGitHub(
 	const write = held.can.write;
 	const reading = useAction(held);
 	const starting = useAction(held);
-	const [filter, setFilter] = useState<Filter>({ source: undefined, role: "me" });
+	const [filter, setFilter] = useState<Filter>({ source: undefined, role: "mine" });
 	const [words, setWords] = useState("");
 	const [asked, setAsked] = useState<Item>();
 	const [agent, setAgent] = useState<Agent | "any">("any");
@@ -216,8 +216,8 @@ export function useGitHub(
 				onChange={(event) => setFilter({ ...filter, role: event.target.value as Filter["role"] })}
 				value={filter.role}
 			>
-				<option value="me">{t("sourcesRoleMe")}</option>
-				<option value="review">{t("sourcesRoleReview")}</option>
+				<option value="mine">{t("sourcesRoleMine")}</option>
+				<option value="asked">{t("sourcesRoleAsked")}</option>
 				<option value="all">{t("sourcesRoleAll")}</option>
 			</select>
 			<select
