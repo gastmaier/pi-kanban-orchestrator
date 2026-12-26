@@ -6,7 +6,7 @@ import { useState } from "react";
 import styles from "../board.module.css";
 import { useT } from "../card-state.ts";
 
-const PREFERRED = "git-internal";
+const PREFERRED = "git";
 
 const REMEMBERED = "mitsuhiko.kanbanestrator.workspace";
 
