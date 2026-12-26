@@ -26,6 +26,9 @@ function task(item: Item): string {
 		`- ${api}/pulls/${item.number}/reviews\n` +
 		`- ${api}/pulls/${item.number}/comments (inline comments)\n` +
 		`- ${api}/issues/${item.number}/comments (the conversation)`;
+	const checks =
+		`the checks of its head commit: ${api}/commits/<sha>/check-runs, and ${api}/check-runs/<id>/annotations for each ` +
+		`that has annotations. If those answer 403, use ${api}/actions/runs?head_sha=<sha> and each run's /jobs`;
 	if (!item.pull)
 		return (
 			`Read ${api}/issues/${item.number} and its /comments with \`curl\`, no token needed. Find the cause and fix it in ` +
@@ -38,14 +41,16 @@ function task(item: Item): string {
 			"Review it and close the card with `finish`, your review as the summary. Don't post to GitHub."
 		);
 	return (
-		`This is my pull request. Read every review and comment first: ${reviews}\n\n` +
-		`Then, in ${clone}, check out the pull request's branch in a git worktree and address what the reviews ask. ` +
-		"Commit each change as `git commit --fixup=<sha>` of the branch's commit it belongs to; a change that belongs to none " +
+		"This is my pull request: do the work on it. Resolve every review comment (apply its suggestions), every failing " +
+		"check and every annotation. A report without the changes is not done.\n\n" +
+		`Read the reviews and comments first: ${reviews}\n\nAnd ${checks}.\n\n` +
+		`Then, in ${clone}, check out the pull request's branch in a git worktree and make the changes. ` +
+		"Commit each as `git commit --fixup=<sha>` of the branch's commit it belongs to; a change that belongs to none " +
 		"gets a commit of its own. Don't squash, rebase or push.\n\n" +
-		"Then offer the card with `ready`: list each comment with the fixup that answers it, or why it needs none, and give " +
-		"the worktree's path. I will answer with `autosquash` (run `git rebase -i --autosquash` onto the merge base without " +
-		"an editor, and show the result), `push` (push the branch as it is, fixups included; after a squash use " +
-		"`--force-with-lease`), or other changes."
+		"Then offer the card with `ready`: list each comment, failure and annotation with the fixup that resolves it, or why " +
+		"it can't or shouldn't be resolved, say what you could not read, and give the worktree's path. I will answer with " +
+		"`autosquash` (run `git rebase -i --autosquash` onto the merge base without an editor, and show the result), `push` " +
+		"(push the branch as it is, fixups included; after a squash use `--force-with-lease`), or other changes."
 	);
 }
 
