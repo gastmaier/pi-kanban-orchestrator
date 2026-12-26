@@ -5,12 +5,13 @@ import { Button } from "@earendil-works/elanor-react";
 import type { ThingId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, useAction, useThing } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useRef, useState } from "react";
-import { type BoardId, BoardKind, type Card, type Stage } from "../contract.ts";
+import { type BoardId, BoardKind, type Card, type CardId, type Stage } from "../contract.ts";
+import { markOf } from "../shared/cards.ts";
 import { useNow } from "../web/app/me.ts";
 import styles from "../web/board.module.css";
 import type { BoardHeld } from "../web/board-hold.ts";
 import { ago, useT } from "../web/card-state.ts";
-import { FOLDER_LINE, type Filter, type Item, rankOf, shows, stageOf } from "./items.ts";
+import { type Agent, FOLDER_LINE, type Filter, type Item, itemOf, rankOf, shows, stageOf } from "./items.ts";
 
 /** How old an answer may be before it is read again. */
 const FRESH_MS = 5 * 60_000;
@@ -64,7 +65,20 @@ export type GitHubItems = {
 	readonly tiles: (stage: Stage) => React.ReactNode[];
 	/** The prompt being written. */
 	readonly dialog: React.ReactNode;
+	/** Whether a card stays among the columns' own: not when its item shows it, or the agent filter leaves it out. */
+	readonly keeps: (card: Card) => boolean;
 };
+
+/** A card's agent, as the filter names it. */
+function agentOf(card: Card, byId: ReadonlyMap<CardId, Card>): Agent {
+	const mark = markOf(card, byId);
+	if (mark === "asking" || mark === "review") return "needs";
+	if (mark === "failed" || mark === "stalled" || mark === "stopped") return "stuck";
+	if (mark === "running" || mark === "working" || mark === "queued") return "running";
+	return card.stage === "done" ? "done" : "idle";
+}
+
+const AGENTS = ["running", "needs", "stuck", "idle", "done", "none"] as const;
 
 export function useGitHub(
 	workspace: WorkspaceId,
@@ -72,6 +86,7 @@ export function useGitHub(
 	held: BoardHeld,
 	cards: readonly Card[],
 	narrow: boolean,
+	onOpen: (card: CardId) => void,
 ): GitHubItems {
 	const t = useT();
 	const now = useNow();
@@ -85,25 +100,38 @@ export function useGitHub(
 	const [filter, setFilter] = useState<Filter>({ source: undefined, role: "me" });
 	const [words, setWords] = useState("");
 	const [asked, setAsked] = useState<Item>();
+	const [agent, setAgent] = useState<Agent | "any">("any");
 
 	const load = () => {
 		if (read !== undefined) void reading.overlap((ctx) => read.readSources({}, ctx));
 	};
 	const stale = snapshot === null || now - snapshot.readAt > FRESH_MS;
+	// A card about an item the answer lacks (closed since) is looked up by reading again.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: once each time the answer turns old.
 	useEffect(() => {
 		if (hold.kind === "ready" && stale) load();
 	}, [stale, hold.kind, read === undefined]);
 
-	// The card at work on an item: its description starts with the item's address.
-	const taken = (item: Item) =>
-		cards.some((card) => !card.archived && card.stage !== "done" && `${card.excerpt} `.startsWith(`${item.url} `));
+	// An item's card: the newest one still on the board whose description starts with the item's address.
+	const byId = new Map(cards.map((card) => [card.id, card]));
+	const cardOf = new Map<string, Card>();
+	for (const card of [...cards].sort((a, b) => a.number - b.number)) {
+		const url = card.archived ? undefined : itemOf(card.excerpt);
+		if (url !== undefined) cardOf.set(url, card);
+	}
+	const listed = new Set((snapshot?.items ?? []).map((item) => item.url));
+	const agentAt = (url: string): Agent => {
+		const card = cardOf.get(url);
+		return card === undefined ? "none" : agentOf(card, byId);
+	};
 	const sought = words.trim().toLowerCase();
 	const items = (snapshot?.items ?? [])
 		.filter(
 			(item) =>
-				!taken(item) &&
-				shows(item, filter) &&
+				// What an agent worked on shows whatever the role says; closed ones only for that.
+				(cardOf.has(item.url) ? filter.source === undefined || item.source === filter.source : shows(item, filter)) &&
+				(item.closed !== true || cardOf.has(item.url)) &&
+				(agent === "any" || agentAt(item.url) === agent) &&
 				(sought === "" || `${item.repo} ${item.title}`.toLowerCase().includes(sought)),
 		)
 		.sort((a, b) => rankOf(a) - rankOf(b) || b.updatedAt.localeCompare(a.updatedAt));
@@ -158,6 +186,19 @@ export function useGitHub(
 				<option value="review">{t("sourcesRoleReview")}</option>
 				<option value="all">{t("sourcesRoleAll")}</option>
 			</select>
+			<select
+				aria-label={t("sourcesAgent")}
+				className={styles.select}
+				onChange={(event) => setAgent(event.target.value as Agent | "any")}
+				value={agent}
+			>
+				<option value="any">{t("agent_any")}</option>
+				{AGENTS.map((each) => (
+					<option key={each} value={each}>
+						{t(`agent_${each}`)}
+					</option>
+				))}
+			</select>
 			<Button disabled={reading.pending} hierarchy="tertiary" onClick={load}>
 				{reading.pending
 					? t("sourcesReading")
@@ -194,20 +235,35 @@ export function useGitHub(
 				? []
 				: items
 						.filter((item) => stageOf(item) === stage)
-						.map((item) => (
-							<Tile item={item} key={item.url} now={now}>
-								{write === undefined ? null : (
-									<button
-										className={styles.quickStart}
-										disabled={starting.pending}
-										onClick={() => setAsked(item)}
-										type="button"
-									>
-										{t("runAgent")}
-									</button>
-								)}
-							</Tile>
-						)),
+						.map((item) => {
+							const card = cardOf.get(item.url);
+							const state = card === undefined ? "none" : agentOf(card, byId);
+							return (
+								<Tile item={item} key={item.url} now={now}>
+									{card === undefined ? null : (
+										<button className={styles.quickStart} onClick={() => onOpen(card.id)} type="button">
+											#{card.number} {t(`agent_${state}`)}
+										</button>
+									)}
+									{write === undefined || item.closed === true || (card !== undefined && state !== "done") ? null : (
+										<button
+											className={styles.quickStart}
+											disabled={starting.pending}
+											onClick={() => setAsked(item)}
+											type="button"
+										>
+											{t("runAgent")}
+										</button>
+									)}
+								</Tile>
+							);
+						}),
+		keeps: (card) => {
+			const url = itemOf(card.excerpt);
+			// Shown by its item; kept while GitHub hasn't been read for it, so no card ever goes unseen.
+			if (!none && url !== undefined && listed.has(url)) return false;
+			return agent === "any" || (!card.archived && agentOf(card, byId) === agent);
+		},
 		dialog:
 			asked === undefined ? null : (
 				<Prompt item={asked} key={asked.url} onClose={() => setAsked(undefined)} onStart={start} />

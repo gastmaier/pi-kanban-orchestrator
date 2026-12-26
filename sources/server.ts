@@ -37,7 +37,7 @@ export const SourcesStore = boardPlugin.local("sources-store", {
 	},
 });
 
-const Snapshots = boardPlugin.table("source-snapshots", {
+const Snapshots = boardPlugin.table("github-answers", {
 	version: 1,
 	columns: { thing: str(), body: json(Snapshot, { version: 1 }) },
 	key: ["thing"],
@@ -82,9 +82,13 @@ export async function machineOf(
 	return { run, cwd: folder.folder };
 }
 
-export async function readSources(at: Parameters<typeof machineOf>[0], context: Context<PiRoamPrincipal>) {
+export async function readSources(
+	at: Parameters<typeof machineOf>[0],
+	wanted: readonly string[],
+	context: Context<PiRoamPrincipal>,
+) {
 	const { run, cwd } = await machineOf(at, context);
-	return { ...(await collect(run, cwd)), readAt: epochNow() };
+	return { ...(await collect(run, cwd, wanted)), readAt: epochNow() };
 }
 
 /** `folder` (a full path, or below `~`) on the run's machine as a full path, made when it isn't there. */

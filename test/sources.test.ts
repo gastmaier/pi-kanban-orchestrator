@@ -25,6 +25,7 @@ const item: Item = {
 	direct: false,
 	assigned: false,
 	updatedAt: "",
+	closed: false,
 };
 
 describe("sources", () => {
@@ -32,6 +33,7 @@ describe("sources", () => {
 		assert.equal(stageOf(item), "review");
 		assert.equal(stageOf({ ...item, decision: "changes" }), "working");
 		assert.equal(stageOf({ ...item, draft: true }), "working");
+		assert.equal(stageOf({ ...item, closed: true, draft: true }), "done");
 		assert.equal(stageOf({ ...item, pull: false }), "backlog");
 		assert.equal(stageOf({ ...item, mine: false, asked: true, draft: true }), "review");
 		assert.equal(shows(item, { source: "x", role: "all" }), false);

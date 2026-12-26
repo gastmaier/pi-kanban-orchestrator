@@ -436,8 +436,12 @@ export function serveBoards(host: FacetHost<PiRoamPrincipal>): void {
 				sources: () => self.derive([githubRows], ([{ rows }]) => rows[0]?.body ?? null),
 				readSources: async (_, ctx) => {
 					const { location } = await boardNow(ctx);
+					const wanted = (await store.cardsNow({ board }, ctx)).flatMap(
+						(each) => (each.body.archived ? undefined : itemOf(each.inner.description)) ?? [],
+					);
 					const body = await readSources(
 						{ things, keep: keep.value, runtime: runtime.value, workspace, folder: location },
+						[...new Set(wanted)],
 						ctx,
 					);
 					await github.put({ thing: board, body }, ctx);

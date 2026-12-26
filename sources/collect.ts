@@ -68,6 +68,31 @@ async function search(run: Run, cwd: string, source: Source, query: string): Pro
 	return { nodes, more: true };
 }
 
+function itemFrom(node: Node, source: Source, me: string): Item {
+	return {
+		source: source.owner,
+		url: node.url,
+		repo: node.repository.nameWithOwner,
+		number: node.number,
+		pull: node.isDraft !== undefined,
+		title: node.title,
+		author: node.author?.login ?? "",
+		draft: node.isDraft ?? false,
+		decision:
+			node.reviewDecision === "APPROVED"
+				? "approved"
+				: node.reviewDecision === "CHANGES_REQUESTED"
+					? "changes"
+					: "waiting",
+		mine: node.author?.login === me,
+		asked: false,
+		direct: false,
+		assigned: node.assignees.nodes.some((each) => each.login === me),
+		updatedAt: node.updatedAt,
+		closed: false,
+	};
+}
+
 async function read(run: Run, cwd: string, source: Source, all: readonly Source[]): Promise<{ items: Item[]; more: boolean }> {
 	const { viewer } = await graphql<{ viewer: { login: string } }>(run, cwd, source, "query { viewer { login } }", {});
 	const me = viewer.login;
@@ -96,33 +121,38 @@ async function read(run: Run, cwd: string, source: Source, all: readonly Source[
 		for (const node of found.nodes) {
 			const before = items.get(node.url);
 			items.set(node.url, {
-				source: source.owner,
-				url: node.url,
-				repo: node.repository.nameWithOwner,
-				number: node.number,
-				pull: node.isDraft !== undefined,
-				title: node.title,
-				author: node.author?.login ?? "",
-				draft: node.isDraft ?? false,
-				decision:
-					node.reviewDecision === "APPROVED"
-						? "approved"
-						: node.reviewDecision === "CHANGES_REQUESTED"
-							? "changes"
-							: "waiting",
-				mine: node.author?.login === me,
+				...itemFrom(node, source, me),
 				asked: asked || (before?.asked ?? false),
 				direct: direct || (before?.direct ?? false),
-				assigned: node.assignees.nodes.some((each) => each.login === me),
-				updatedAt: node.updatedAt,
 			});
 		}
 	}
 	return { items: [...items.values()], more };
 }
 
-/** Every source at once: one that fails is named, and the others still show. */
-export async function collect(run: Run, cwd: string): Promise<{ items: Item[]; sources: SourceState[] }> {
+const ITEM_FIELDS = `__typename ... on PullRequest { ${SHARED} state isDraft reviewDecision } ... on Issue { ${SHARED} state }`;
+
+/** The items at `urls` of one source, open or not; what can't be read is left out. */
+async function lookUp(run: Run, cwd: string, source: Source, urls: readonly string[]): Promise<Item[]> {
+	if (urls.length === 0) return [];
+	const query = `query { ${urls.map((url, at) => `i${at}: resource(url: ${JSON.stringify(url)}) { ${ITEM_FIELDS} }`).join(" ")} }`;
+	const found = await graphql<Record<string, (Node & { state: string }) | null>>(run, cwd, source, query, {});
+	return Object.values(found).flatMap((node) =>
+		node?.url === undefined
+			? []
+			: [{ ...itemFrom(node, source, ""), closed: node.state !== "OPEN" }],
+	);
+}
+
+/**
+ * Every source at once: one that fails is named, and the others still show. `wanted`: items that must be listed, open or
+ * not (those cards work on).
+ */
+export async function collect(
+	run: Run,
+	cwd: string,
+	wanted: readonly string[] = [],
+): Promise<{ items: Item[]; sources: SourceState[] }> {
 	const all = await sources(run, cwd);
 	const answers = await Promise.all(
 		all.map(async (source) => {
@@ -137,6 +167,17 @@ export async function collect(run: Run, cwd: string): Promise<{ items: Item[]; s
 	);
 	const items = new Map<string, Item>();
 	for (const answer of answers) for (const item of answer.items) if (!items.has(item.url)) items.set(item.url, item);
+	const owned = (url: string) => {
+		const owner = url.split("/")[3]?.toLowerCase() ?? "";
+		return all.find((each) => each.owner.toLowerCase() === owner) ?? all.find((each) => each.owner === "");
+	};
+	const missing = wanted.filter((url) => !items.has(url));
+	for (const source of all) {
+		const urls = missing.filter((url) => owned(url) === source);
+		// A look-up that fails leaves its cards where they are.
+		const found = await lookUp(run, cwd, source, urls).catch(() => []);
+		for (const item of found) items.set(item.url, item);
+	}
 	return {
 		items: [...items.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
 		sources: answers.map((answer) => answer.state),

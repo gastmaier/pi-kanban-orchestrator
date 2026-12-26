@@ -90,8 +90,9 @@ git config (see above). Issues are in Backlog, drafts and
 pull requests with changes requested in Working, the rest in Review. Nothing of them is stored but the last answer, read
 again every five minutes while open. Only Editors see them, as they are read with the machine's tokens.
 
-**Start** on one asks what its agent is told, then makes a card on the board and starts it. While the card is open, it
-stands for the item.
+**Run agent** on one asks what its agent is told, then makes a card on the board and starts it. The item stays in
+the column GitHub gives it, with its agent's status as a label that opens the card; the board can be filtered by that
+status. An item closed or merged since shows under Done.
 
 ## For agents
 

@@ -65,7 +65,7 @@ export function BoardScreen({
 	const [tab, setTab] = useState<string>();
 	const [archive, setArchive] = useState(false);
 	const byId = byIdOf(held);
-	const github = useGitHub(workspace, board, held, stored, narrow);
+	const github = useGitHub(workspace, board, held, stored, narrow, onOpen);
 	const cards = useMemo(() => {
 		const base = drag === undefined ? stored : drag.frozen;
 		return moving.size === 0 ? base : base.map((card) => ({ ...card, ...moving.get(card.id) }));
@@ -209,7 +209,9 @@ export function BoardScreen({
 							type="button"
 						>
 							{status.name}{" "}
-							<span className={styles.quiet}>{inColumn(cards, status.id).length + below(status).length}</span>
+							<span className={styles.quiet}>
+								{inColumn(cards, status.id).filter(github.keeps).length + below(status).length}
+							</span>
 						</button>
 					))}
 				</div>
@@ -218,7 +220,7 @@ export function BoardScreen({
 				{statuses
 					.filter((status) => !narrow || status.id === shownTab)
 					.map((status) => {
-						const mine = inColumn(cards, status.id);
+						const mine = inColumn(cards, status.id).filter(github.keeps);
 						const items = below(status);
 						const takes = dragged !== undefined && mayMove(dragged, status, held);
 						const target = over?.status === status.id && takes;

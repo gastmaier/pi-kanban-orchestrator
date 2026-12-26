@@ -17,8 +17,11 @@ const Item = obj({
 	direct: bool(),
 	assigned: bool(),
 	updatedAt: str(),
+	/** Closed or merged: listed only for a card that works on it. */
+	closed: bool(),
 });
 
+/** The last answer, and when it was read. */
 export const Snapshot = obj({
 	items: arr(Item),
 	sources: arr(obj({ owner: str(), error: str(), more: bool() })),

@@ -22,10 +22,13 @@ export type Item = {
 	/** You are among its assignees. */
 	readonly assigned: boolean;
 	readonly updatedAt: string;
+	/** Closed or merged: listed only for a card that works on it. */
+	readonly closed: boolean;
 };
 
-/** The stage of the board's columns it belongs in. */
-export function stageOf(item: Item): "backlog" | "working" | "review" {
+/** The stage of the board's columns it belongs in: what GitHub says, whatever an agent is doing. */
+export function stageOf(item: Item): "backlog" | "working" | "review" | "done" {
+	if (item.closed === true) return "done";
 	if (item.asked && !item.mine) return "review";
 	if (!item.pull) return "backlog";
 	return item.draft || (item.mine && item.decision === "changes") ? "working" : "review";
@@ -62,3 +65,6 @@ export const FOLDER_LINE = "Working directory: ";
 
 export const folderOf = (description: string): string | undefined =>
 	description.split("\n").find((line) => line.startsWith(FOLDER_LINE))?.slice(FOLDER_LINE.length).trim() || undefined;
+
+/** What an item's agent is doing, as the board's filter names it. */
+export type Agent = "none" | "running" | "needs" | "stuck" | "idle" | "done";
