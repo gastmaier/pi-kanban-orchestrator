@@ -61,7 +61,6 @@ export function BoardScreen({
 	/** Moves on their way, as they will be. */
 	const [moving, setMoving] = useState<ReadonlyMap<CardId, Partial<Card>>>(new Map());
 	const [undo, setUndo] = useState<Undo>();
-	const [tab, setTab] = useState<string>();
 	const [archive, setArchive] = useState(false);
 	const byId = byIdOf(held);
 	const github = useGitHub(workspace, board, held, stored, narrow, onOpen);
@@ -127,9 +126,6 @@ export function BoardScreen({
 	const firstWorking = statuses.find((status) => status.stage === "working")?.id;
 	const dragged = drag === undefined ? undefined : byId.get(drag.card);
 	const put = cards.filter((card) => card.archived);
-	const shownTab = statuses.some((status) => status.id === tab)
-		? tab
-		: statuses.find((s) => s.stage === "working")?.id;
 	const root = useRef<HTMLDivElement>(null);
 	/** The arrow keys go from card to card, across columns too. */
 	const onKey = (event: KeyboardEvent<HTMLElement>) => {
@@ -189,27 +185,8 @@ export function BoardScreen({
 			{github.bar}
 			{github.dialog}
 			<ErrorLine text={action.error} />
-			{narrow ? (
-				<div className={styles.tabs} role="tablist">
-					{statuses.map((status) => (
-						<button
-							aria-selected={status.id === shownTab}
-							key={status.id}
-							onClick={() => setTab(status.id)}
-							role="tab"
-							type="button"
-						>
-							{status.name}{" "}
-							<span className={styles.quiet}>
-								{inColumn(cards, status.id).filter(github.keeps).length + below(status).length}
-							</span>
-						</button>
-					))}
-				</div>
-			) : null}
 			<div className={styles.columns}>
 				{statuses
-					.filter((status) => !narrow || status.id === shownTab)
 					.map((status) => {
 						const mine = inColumn(cards, status.id).filter(github.keeps);
 						const items = below(status);
@@ -220,6 +197,7 @@ export function BoardScreen({
 								aria-label={status.name}
 								className={styles.column}
 								data-column={status.id}
+								data-stage={status.stage}
 								data-slim={status.id === ABANDONED && mine.length === 0 && !narrow ? "" : undefined}
 								data-over={target ? "" : undefined}
 								data-refuses={dragged !== undefined && !takes ? "" : undefined}

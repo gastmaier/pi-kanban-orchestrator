@@ -17,6 +17,7 @@
 
 ### Changed
 
+- On a phone the columns lie side by side and snap into place when swiped, instead of one column behind tabs.
 - The Kanbanestrator app (sidebar, To do, overview, inbox, sessions), its Home tile, adding boards from it and editing
   columns are gone: the board is the view of its thing.
 - Land is gone: the board merges nothing and opens no pull request. A person marks a card done; a worktree's commits and
