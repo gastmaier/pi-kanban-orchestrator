@@ -17,6 +17,7 @@ import {
 	uuidv7,
 	type WorkspaceId,
 	withTicks,
+	Workspace,
 } from "@earendil-works/pi-roam/v1";
 import type { Location } from "@earendil-works/pi-roam/v1/harness";
 import { makeWorkspace, ServerRuntime, SessionAccess, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
@@ -877,6 +878,30 @@ export function serveBoards(host: FacetHost<PiRoamPrincipal>): void {
 						},
 						ctx,
 					);
+					return null;
+				},
+				removeCard: async ({ card }, ctx) => {
+					const { body } = await cardNow(card, ctx);
+					if (body.job !== null && body.job.kind !== "pr") no("errorBusy");
+					// A worktree holds work: archiving asks what to do with it.
+					if (!body.archived && body.branch !== "") no("errorArchiveFirst");
+					const { session } = body;
+					if (!body.archived && session !== null)
+						await runtime.value.host.root(async (root) => {
+							await (await root.get(SessionControl, { session })).stop({}, root).catch(() => undefined);
+							const move = withTicks(await root.get(Workspace, { workspace }), "move");
+							await move?.archiveWorkspace({ workspace: session, archived: true }, root);
+						}, ctx);
+					// Cards waiting for it wait no longer.
+					for (const other of await store.cardsNow({ board }, ctx))
+						if (other.body.blockedBy.includes(card))
+							await changeCard(
+								store,
+								{ board, card: other.card },
+								(now) => ({ body: { blockedBy: now.body.blockedBy.filter((each) => each !== card) } }),
+								ctx,
+							);
+					await box().remove(await store.removeCard({ board, card }, ctx));
 					return null;
 				},
 				setResponsible: async ({ card, mine }, ctx) => {

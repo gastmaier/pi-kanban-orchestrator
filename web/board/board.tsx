@@ -196,6 +196,7 @@ export function BoardScreen({
 			)}
 			<Runs held={held} />
 			{github.bar}
+			{github.dialog}
 			<ErrorLine text={action.error} />
 			{narrow ? (
 				<div className={styles.tabs} role="tablist">
@@ -331,6 +332,17 @@ export function BoardScreen({
 											}
 										>
 											{t("restore")}
+										</Button>
+									)}
+									{held.can.manage === undefined ? null : (
+										<Button
+											hierarchy="tertiary"
+											onClick={() => {
+												if (window.confirm(t("confirmRemove", card.title)))
+													run((ctx) => held.can.manage!.removeCard({ card: card.id }, ctx));
+											}}
+										>
+											{t("remove")}
 										</Button>
 									)}
 								</div>
@@ -606,7 +618,7 @@ const Tile = memo(function Tile({
 						}}
 						type="button"
 					>
-						{t(card.worker === "agent" && isFull(held) ? "queue" : "startShort")}
+						{t(card.worker !== "agent" ? "startShort" : isFull(held) ? "queue" : "runAgent")}
 					</button>
 				) : null}
 			</div>

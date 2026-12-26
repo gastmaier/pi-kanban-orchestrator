@@ -167,7 +167,7 @@ export function useGitHub(
 										onClick={() => setAsked(item)}
 										type="button"
 									>
-										{t("startShort")}
+										{t("runAgent")}
 									</button>
 								)}
 							</Tile>
@@ -208,7 +208,7 @@ function Prompt({
 			/>
 			<div className={styles.buttons}>
 				<Button disabled={prompt.trim() === ""} hierarchy="primary" onClick={() => onStart(item, prompt.trim())}>
-					{t("startShort")}
+					{t("runAgent")}
 				</Button>
 				<Button hierarchy="secondary" onClick={onClose}>
 					{t("cancel")}

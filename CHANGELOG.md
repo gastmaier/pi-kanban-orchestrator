@@ -2,6 +2,7 @@
 
 ### Added
 
+- Delete a card for good, once nothing of it is on disk.
 - A board shows your open pull requests, issues and review requests from several GitHub owners in its own columns.
   **Start** on one gives it to an agent through a card.
 

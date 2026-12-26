@@ -571,13 +571,20 @@ const BoardKindV4 = BoardKindV3.evolve((e) =>
 		}),
 );
 /** Version 5: GitHub's items beside the cards, read with the machine's tokens and so for Editors. */
-export const BoardKind = BoardKindV4.evolve(
+const BoardKindV5 = BoardKindV4.evolve(
 	(e) =>
 		e
 			.addState("sources", nullable(Snapshot))
 			.addMethod("readSources", obj({}), nul())
 			.addTick("github", { label: messages.message("tickSources"), gives: ["sources", "readSources"] }),
 	{ for: { github: "people" }, atLeast: { github: editor } },
+);
+
+/** Version 6: a card can be deleted once nothing of it is on disk. */
+export const BoardKind = BoardKindV5.evolve((e) =>
+	e
+		.addMethod("removeCard", obj(one), nul())
+		.changeTick("manage", { gives: ["read", "land", "archive", "setResponsible", "removeCard"] }),
 );
 export type BoardId = IdOf<typeof BoardKind>;
 export const BoardId = str<BoardId>();

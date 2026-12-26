@@ -82,7 +82,7 @@ export function CardMenu({
 				run((ctx) => write.change({ card: card.id, change: { autoStart: false } }, ctx)),
 			);
 		else if (card.stage === "backlog" && mark !== "blocked" && card.job === null)
-			add("start", t(card.worker === "agent" && isFull(held) ? "queue" : "start"), () =>
+			add("start", t(card.worker !== "agent" ? "start" : isFull(held) ? "queue" : "runAgent"), () =>
 				run((ctx) => write.start({ card: card.id }, ctx)),
 			);
 		if (card.stage === "backlog" && mark === "blocked" && card.worker === "agent" && !card.autoStart)
@@ -124,6 +124,12 @@ export function CardMenu({
 		if (card.archived)
 			add("restore", t("restore"), () => run((ctx) => manage.archive({ card: card.id, archived: false }, ctx)));
 		else if (card.job === null || card.job.kind === "pr") add("archive", t("archive"), () => onArchive(card));
+		// Only once nothing of it is on disk: archiving a card with a worktree asks about its work first.
+		if ((card.archived || card.branch === "") && (card.job === null || card.job.kind === "pr"))
+			add("delete", t("remove"), () => {
+				if (window.confirm(t("confirmRemove", card.title)))
+					run((ctx) => manage.removeCard({ card: card.id }, ctx));
+			});
 	}
 	return (
 		<Menu.Root>

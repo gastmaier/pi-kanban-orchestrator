@@ -125,7 +125,7 @@ export type StoredNote = Static<typeof StoredNote>;
 const oneCard = { board: BoardId, card: CardId };
 
 export const BoardStore = boardPlugin.local("store", {
-	version: 4,
+	version: 5,
 	params: {},
 	members: {
 		boards: queries(StoredBoard, { all: obj({}), one: obj({ board: BoardId }) }),
@@ -168,6 +168,8 @@ export const BoardStore = boardPlugin.local("store", {
 		putBoard: method(StoredBoard),
 		setAtOnce: method(obj({ board: BoardId, atOnce: int() })),
 		removeBoard: method(obj({ board: BoardId }), arr(str())),
+		/** Forgets a card and all of it; answers its files' ids. */
+		removeCard: method(obj(oneCard), arr(str())),
 
 		card: method(obj(oneCard), nullable(StoredCard)),
 		/** Every card of one board now. */
@@ -456,6 +458,21 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				self.tx(async (tx) => {
 					if ((await tx.get(boards, { board })) !== undefined) tx.update(boards, { board }, { atOnce });
 					return null;
+				}, ctx),
+			removeCard: ({ board, card }, ctx) =>
+				self.tx(async (tx) => {
+					const gone: string[] = [];
+					for await (const row of tx.rows(
+						files,
+						query(Files).where((one) => and(eq(one.board, board), eq(one.card, card))),
+					))
+						gone.push(row.id);
+					tx.deleteWhere(cards, (row) => and(eq(row.board, board), eq(row.card, card)));
+					tx.deleteWhere(entries, (row) => and(eq(row.board, board), eq(row.card, card)));
+					tx.deleteWhere(files, (row) => and(eq(row.board, board), eq(row.card, card)));
+					tx.deleteWhere(changes, (row) => and(eq(row.board, board), eq(row.card, card)));
+					tx.deleteWhere(notes, (row) => and(eq(row.board, board), eq(row.card, card)));
+					return gone;
 				}, ctx),
 			removeBoard: ({ board }, ctx) =>
 				self.tx(async (tx) => {

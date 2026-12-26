@@ -325,7 +325,7 @@ function Needs({ held, card, detail, run }: { held: BoardHeld; card: Card; detai
 					hierarchy="primary"
 					onClick={() => run((ctx) => write.start({ card: card.id }, ctx))}
 				>
-					{t(isFull(held) ? "queue" : "start")}
+					{t(isFull(held) ? "queue" : "runAgent")}
 				</Button>
 			</div>
 		);
