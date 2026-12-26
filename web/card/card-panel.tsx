@@ -101,7 +101,7 @@ export function CardPanel({ held, workspace, board, card: id, onClose, onOpen }:
 						{mark.label}
 					</span>
 				)}
-				{both || session === null ? null : (
+				{both || narrow || session === null ? null : (
 					<div className={styles.tabs} role="tablist">
 						{(["card", "agent"] as const).map((each) => (
 							<button
@@ -142,10 +142,11 @@ export function CardPanel({ held, workspace, board, card: id, onClose, onOpen }:
 				)}
 		</>
 	);
-	// Widened, the session takes the panel whole: the card is one of its views, and its buttons are in its header.
-	if (both && session !== null)
+	// Widened, or on a phone, the session takes the panel whole: the card is one of its views, and the panel's buttons
+	// are in its header.
+	if ((both || narrow) && session !== null)
 		return (
-			<aside aria-label={card.title} className={styles.panel} data-wide="" data-panel={card.id}>
+			<aside aria-label={card.title} className={styles.panel} data-wide={both ? "" : undefined} data-panel={card.id}>
 				<div className={styles.session}>
 					<WithPanelActions
 						actions={

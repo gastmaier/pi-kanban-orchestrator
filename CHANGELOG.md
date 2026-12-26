@@ -17,6 +17,7 @@
 
 ### Changed
 
+- On a phone a card with an agent opens as its session alone, the card a tab of it, with one header.
 - The search and the filters are one line that scrolls sideways, also on a phone.
 - Filter the board's items by type: pull requests or issues.
 - What you created and what is asked of you are separate choices of the role filter; the board opens on yours.
