@@ -127,6 +127,8 @@ export function useGitHub(
 	const [words, setWords] = useState("");
 	const [asked, setAsked] = useState<Item>();
 	const [agent, setAgent] = useState<Agent | "any">("any");
+	// Tickets of another tracker are issues here: only what has a branch to merge is a pull request.
+	const [type, setType] = useState<"any" | "pull" | "issue">("any");
 
 	const load = () => {
 		if (read !== undefined) void reading.overlap((ctx) => read.readSources({}, ctx));
@@ -157,6 +159,7 @@ export function useGitHub(
 				// What an agent worked on shows whatever the role says; closed ones only for that.
 				(cardOf.has(item.url) ? filter.source === undefined || item.source === filter.source : shows(item, filter)) &&
 				(item.closed !== true || cardOf.has(item.url)) &&
+				(type === "any" || item.pull === (type === "pull")) &&
 				(agent === "any" || agentAt(item.url) === agent) &&
 				(sought === "" || `${item.repo} ${item.title}`.toLowerCase().includes(sought)),
 		)
@@ -209,6 +212,16 @@ export function useGitHub(
 						{name(source.owner)}
 					</option>
 				))}
+			</select>
+			<select
+				aria-label={t("sourcesType")}
+				className={styles.select}
+				onChange={(event) => setType(event.target.value as typeof type)}
+				value={type}
+			>
+				<option value="any">{t("sourcesTypeAny")}</option>
+				<option value="pull">{t("sourcesTypePull")}</option>
+				<option value="issue">{t("sourcesTypeIssue")}</option>
 			</select>
 			<select
 				aria-label={t("sourcesRole")}
