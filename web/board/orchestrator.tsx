@@ -14,6 +14,7 @@ import {
 	useNarrowViewport,
 	usePageSlot,
 } from "@earendil-works/pi-roam/v1/web";
+import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
 import { SessionFrame } from "@earendil-works/pi-roam/v1/web/coding";
 import { useRef } from "react";
 import { isAbandoned, isDone, markOf } from "../../shared/cards.ts";
@@ -61,16 +62,11 @@ export function OrchestratorPanel({
 	const [wide, setWide] = usePageSlot(Wide);
 	const { session } = held.data.orchestrator;
 	const both = wide && !narrow;
-	return (
-		<aside
-			aria-label={t("orchestrator")}
-			className={styles.panel}
-			data-orchestrator=""
-			data-wide={both ? "" : undefined}
-		>
-			<header className={styles.panelHead}>
+	const framed = !narrow && session !== null;
+	const head = (
+		<>
 				<SmartToyIcon />
-				<b className={styles.grow}>{t("orchestrator")}</b>
+				<b className={framed ? undefined : styles.grow}>{t("orchestrator")}</b>
 				<button
 					aria-label={t("guide")}
 					className={styles.iconButton}
@@ -94,7 +90,23 @@ export function OrchestratorPanel({
 				<button aria-label={t("close")} className={styles.iconButton} onClick={onClose} type="button">
 					<CloseIcon />
 				</button>
-			</header>
+		</>
+	);
+	return (
+		<aside
+			aria-label={t("orchestrator")}
+			className={styles.panel}
+			data-orchestrator=""
+			data-wide={both ? "" : undefined}
+		>
+			{framed ? (
+				// Its session has a header of its own: the panel's row goes in the window's title bar.
+				<TitleBarItem id="mitsuhiko.kanbanestrator.orchestrator">
+					<div className={styles.titleCard}>{head}</div>
+				</TitleBarItem>
+			) : (
+				<header className={styles.panelHead}>{head}</header>
+			)}
 			{session === null ? (
 				<First board={board} held={held} />
 			) : (
