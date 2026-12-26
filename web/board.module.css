@@ -1218,6 +1218,18 @@ textarea.title:focus {
 		inset-block-start: -0.75rem;
 	}
 
+	/* Coding insets a thing's view from the screen's edges; the board has its own spacing and takes the whole width.
+	 * The attributes are Pi Roam's: should they change, the board is merely inset again. */
+	div:has(> [data-coding-hosted] .split) {
+		padding: 0;
+	}
+
+	[data-coding-hosted]:has(.split),
+	[data-coding-hosted-view]:has(.split) {
+		margin-inline-end: 0;
+		padding-inline-end: 0;
+	}
+
 	/* The sides are each part's padding, not the board's: the columns scroll from edge to edge. */
 	.board {
 		padding-inline: 0;
