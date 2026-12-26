@@ -108,6 +108,21 @@ export function Rail({
 					</div>
 				);
 			})}
+			{all.sources.map((each) => (
+				<a
+					aria-current={focus === each.thing ? "page" : undefined}
+					className={styles.railRow}
+					href={links.href(
+						{ kind: "thing", workspace: each.workspace, thing: each.thing },
+						{ kind: "piece", piece: [] },
+					)}
+					key={each.thing}
+				>
+					<span className={styles.grow}>
+						{t("sourcesTitle")} · {each.place}
+					</span>
+				</a>
+			))}
 			<AddBoardRow />
 			<span className={styles.grow} />
 			<a

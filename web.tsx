@@ -21,7 +21,7 @@ import { useLayoutEffect, useState } from "react";
 import { BoardApp, BoardKind, BoardView, Review } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { SourcesKind, SourcesView } from "./sources/contract.ts";
-import { SourcesBoard, SourcesMake } from "./sources/web.tsx";
+import { SOURCES_READ, SourcesBoard, SourcesMake } from "./sources/web.tsx";
 import { boardPlugin } from "./plugin.ts";
 import { BoardsApp } from "./web/app/app.tsx";
 import { Board } from "./web/app/board-page.tsx";
@@ -60,7 +60,7 @@ export default defineFacet((_host, self) => {
 		title: messages.message("sourcesKind"),
 		icon: ViewColumn2Icon,
 		views: [
-			{ id: SourcesView, title: messages.message("sourcesKind"), area: "main", component: SourcesBoard, read: [] },
+			{ id: SourcesView, title: messages.message("sourcesKind"), area: "main", component: SourcesBoard, read: SOURCES_READ },
 		],
 		make: { component: SourcesMake },
 	});
