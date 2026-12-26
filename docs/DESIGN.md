@@ -422,7 +422,7 @@ Merging happens in the card's worktree, never in the project folder. A stop butt
   card goes to To do and names the files. If the base is checked out nowhere, move the branch directly, expecting the old commit.
 - **Push.** Push first. The remote decides whether we were up to date. Then update the local base if that works; if not,
   the card is still landed and shows a note.
-- **Pull request.** Push the branch and open a PR with `gh`. The card stays in Review with a PR badge and leaves the queue.
+- **Pull request.** Push the branch and open a PR through GitHub's API. The card stays in Review with a PR badge and leaves the queue.
   The server checks the PR from time to time. Merged leads to cleanup, closed leads to To do.
 
 A custom script mode can come later. It needs a clear contract for how the script proves that it landed.

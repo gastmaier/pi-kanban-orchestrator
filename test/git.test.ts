@@ -2,6 +2,7 @@
 // land, and each refusal that must keep work safe.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { createServer } from "node:http";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -14,6 +15,7 @@ import {
 	makeWorktree,
 	type Place,
 	preciousIgnored,
+	pullRequestState,
 	type Repo,
 	type Run,
 	removeWorktree,
@@ -185,6 +187,50 @@ describe("landing", () => {
 		assert.equal(answer.kind, "landed");
 		assert.equal(await sh(top, "git rev-parse main"), await sh(join(root, "origin.git"), "git rev-parse main"));
 		assert.equal(await sh(top, "cat o b"), "o\nb");
+	});
+});
+
+describe("pull requests", () => {
+	it("are opened and read through each owner's API, with its token", async () => {
+		const seen: string[] = [];
+		const made = { number: 7, html_url: "https://github.com/acme/widget/pull/7", state: "open", merge_commit_sha: null };
+		let merged = false;
+		const api = createServer((request, response) => {
+			seen.push(`${request.method} ${request.url} ${request.headers.authorization ?? "-"}`);
+			const one = { ...made, merged, state: merged ? "closed" : "open", merge_commit_sha: merged ? "abc" : null };
+			const listed = request.method === "GET" && request.url?.includes("?head=");
+			response.writeHead(request.method === "POST" ? 201 : 200).end(JSON.stringify(listed ? [] : one));
+		});
+		await new Promise<void>((done) => api.listen(0, "127.0.0.1", done));
+		const { port } = api.address() as { port: number };
+		const config = join(root, "gitconfig");
+		const before = ENV.GIT_CONFIG_GLOBAL;
+		ENV.GIT_CONFIG_GLOBAL = config;
+		try {
+			await sh(root, "mkdir acme && git init -q --bare -b main acme/widget.git");
+			await sh(root, `git config -f ${config} kanbanestrator.api http://127.0.0.1:1`);
+			await sh(root, `git config -f ${config} kanbanestrator.acme.api http://127.0.0.1:${port}`);
+			await sh(root, `git config -f ${config} kanbanestrator.acme.tokenCommand "echo secret"`);
+			// The repository's own settings don't count: agents can write them.
+			await sh(top, "git config kanbanestrator.acme.api http://127.0.0.1:1");
+			await sh(top, `git remote add origin ${root}/acme/widget.git && git push -q origin main`);
+			const place = { path: worktreePath(repo, "", "x"), branch: "card/x", base: "main" };
+			await makeWorktree(run, repo, place, true);
+			await sh(place.path, "echo b > b && git add . && git commit -qm b");
+			const answer = await land(run, repo, place, { ...OPTIONS, publish: "pr" });
+			assert.equal(answer.kind, "pr", JSON.stringify(answer));
+			assert.equal((await pullRequestState(run, repo, made.html_url)).state, "OPEN");
+			merged = true;
+			assert.deepEqual(await pullRequestState(run, repo, made.html_url), { state: "MERGED", commit: "abc" });
+			assert.deepEqual(seen.slice(0, 2), [
+				"GET /repos/acme/widget/pulls?head=acme%3Acard%2Fx&state=open Bearer secret",
+				"POST /repos/acme/widget/pulls Bearer secret",
+			]);
+		} finally {
+			if (before === undefined) delete ENV.GIT_CONFIG_GLOBAL;
+			else ENV.GIT_CONFIG_GLOBAL = before;
+			api.close();
+		}
 	});
 });
 

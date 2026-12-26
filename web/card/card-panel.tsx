@@ -334,7 +334,7 @@ function Needs({ held, card, detail, run }: { held: BoardHeld; card: Card; detai
 
 function PullRequest({ url }: { url: string }) {
 	const t = useT();
-	// Only what `gh` answers for a web address becomes a link.
+	// Only a web address becomes a link.
 	return url.startsWith("https://") ? (
 		<a className={styles.link} href={url} rel="noreferrer" target="_blank">
 			{t("pullRequest")} {url.split("/").at(-1)}

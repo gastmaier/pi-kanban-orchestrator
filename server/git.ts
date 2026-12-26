@@ -6,6 +6,8 @@
 // checked; the base only moves forward from the commit the branch was brought up to; nothing is removed that isn't in
 // the base unless the caller says discard. Every step looks at what is there first, so each can run again after a stop.
 
+import { GitHubProblem, github, slugOf } from "./github.ts";
+
 /** What a program answered. */
 export type RunResult = { readonly code: number; readonly out: string; readonly err: string };
 
@@ -344,45 +346,53 @@ async function forward(run: Run, repo: Repo, base: string, commit: string): Prom
 	return moved.code === 0 ? undefined : words(moved, `Could not update ${base}.`);
 }
 
+type Pull = {
+	readonly number: number;
+	readonly html_url: string;
+	readonly state: "open" | "closed";
+	readonly merged?: boolean;
+	readonly merge_commit_sha: string | null;
+};
+
 async function pullRequest(run: Run, place: Place, options: LandOptions, tip: string): Promise<LandAnswer> {
 	const pushed = await git(run, place.path, ["push", "--quiet", "--force-with-lease", "-u", "origin", place.branch]);
 	if (pushed.code !== 0) return { kind: "person", text: `The branch couldn't be pushed.\n${words(pushed, "")}` };
-	const known = await run(["gh", "pr", "view", place.branch, "--json", "url,state"], { cwd: place.path, timeout: 60 });
-	const open = known.code === 0 ? (JSON.parse(known.out) as { url: string; state: string }) : undefined;
-	if (open?.state === "OPEN") return { kind: "pr", url: open.url, tip };
-	const made = await run(
-		[
-			"gh",
-			"pr",
-			"create",
-			"--base",
-			place.base,
-			"--head",
-			place.branch,
-			"--title",
-			options.title,
-			"--body",
-			options.body,
-		],
-		{ cwd: place.path, timeout: 120 },
-	);
-	if (made.code !== 0) return { kind: "person", text: `The pull request couldn't be opened.\n${words(made, "")}` };
-	return { kind: "pr", url: made.out.trim().split("\n").at(-1) ?? "", tip };
+	const slug = slugOf(await must(run, place.path, ["remote", "get-url", "origin"]));
+	if (slug === undefined) return { kind: "person", text: "The address of `origin` names no GitHub repository." };
+	try {
+		const query = `head=${encodeURIComponent(`${slug.owner}:${place.branch}`)}&state=open`;
+		const [open] = await github<Pull[]>(run, place.path, slug, "GET", `/pulls?${query}`);
+		if (open !== undefined) return { kind: "pr", url: open.html_url, tip };
+		const made = await github<Pull>(run, place.path, slug, "POST", "/pulls", {
+			title: options.title,
+			body: options.body,
+			head: place.branch,
+			base: place.base,
+		});
+		return { kind: "pr", url: made.html_url, tip };
+	} catch (problem) {
+		if (!(problem instanceof GitHubProblem)) throw problem;
+		return { kind: "person", text: `The pull request couldn't be opened.\n${problem.message}` };
+	}
 }
 
-/** A pull request's state now, from `gh`; `commit`: what it was merged as. */
+/** A pull request's state now; `commit`: what it was merged as. */
 export async function pullRequestState(
 	run: Run,
 	repo: Repo,
 	url: string,
 ): Promise<{ readonly state: "OPEN" | "MERGED" | "CLOSED"; readonly commit: string }> {
-	const answer = await run(["gh", "pr", "view", url, "--json", "state,mergeCommit"], { cwd: repo.top, timeout: 60 });
-	if (answer.code !== 0) throw new GitProblem(words(answer, "gh could not read the pull request"));
-	const read = JSON.parse(answer.out) as {
-		state: "OPEN" | "MERGED" | "CLOSED";
-		mergeCommit: { oid: string } | null;
-	};
-	return { state: read.state, commit: read.mergeCommit?.oid ?? "" };
+	const slug = slugOf(url);
+	const number = /\/pull\/(\d+)$/.exec(url)?.[1];
+	if (slug === undefined || number === undefined) throw new GitProblem(`This is no pull request: ${url}`);
+	try {
+		const read = await github<Pull>(run, repo.top, slug, "GET", `/pulls/${number}`);
+		if (read.merged === true) return { state: "MERGED", commit: read.merge_commit_sha ?? "" };
+		return { state: read.state === "closed" ? "CLOSED" : "OPEN", commit: "" };
+	} catch (problem) {
+		if (!(problem instanceof GitHubProblem)) throw problem;
+		throw new GitProblem(`The pull request couldn't be read. ${problem.message}`);
+	}
 }
 
 /**

@@ -61,11 +61,27 @@ shows in To do.
 ## Settings of a board
 
 The branch to land in, as one commit, a merge or a rebase; locally, pushed to `origin`, or as a GitHub pull request
-(needs `gh`, signed in). Commands to set up a worktree and to check the merged result. Whether agents may land on their own.
+(see below). Commands to set up a worktree and to check the merged result. Whether agents may land on their own.
 Where worktrees go: `.worktrees` in the project by default, kept out of `git status`.
 
 With worktrees inside the project, agents get the project's AGENTS.md and the worktree's. They are told the worktree's
 counts. A folder outside the project (`../name`) avoids it.
+
+## Pull requests and tokens
+
+Pull requests use GitHub's REST API with `curl` on the board's machine; `gh` isn't needed. Each repository owner may
+have its own API address and token, in the machine's global or system git config (the repository's own is ignored, as
+agents can write it):
+
+```ini
+[kanbanestrator]                   ; any owner; the default api is https://api.github.com
+	tokenCommand = cat ~/.secrets/github-token
+[kanbanestrator "my-organization"] ; this owner, here through a proxy that adds the token
+	api = http://api.github.my-organization.localhost
+```
+
+A token needs "Pull requests: read and write". `tokenCommand`'s output is passed to `curl` on its standard input. Pushing
+the branch uses git's own sign-in for `origin`.
 
 ## For agents
 

@@ -1,3 +1,10 @@
+## [Unreleased]
+
+### Changed
+
+- Pull requests use GitHub's REST API instead of `gh`, with an API address and token for each repository owner, set in
+  the machine's git config.
+
 ## [0.5.0]
 
 ### Added

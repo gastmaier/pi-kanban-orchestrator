@@ -13,7 +13,6 @@ const KEPT = 256 * 1024;
 const ENV: Record<string, string> = {
 	GIT_TERMINAL_PROMPT: "0",
 	GIT_EDITOR: "true",
-	GH_PROMPT_DISABLED: "1",
 	LC_ALL: "C",
 };
 
