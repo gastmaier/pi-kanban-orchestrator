@@ -20,8 +20,6 @@ import { type HomeTileProps, homePart, type PixelGlyph } from "@earendil-works/p
 import { useLayoutEffect, useState } from "react";
 import { BoardApp, BoardKind, BoardView, Review } from "./contract.ts";
 import { messages } from "./messages.ts";
-import { SourcesKind, SourcesView } from "./sources/contract.ts";
-import { SOURCES_READ, SourcesBoard, SourcesMake } from "./sources/web.tsx";
 import { boardPlugin } from "./plugin.ts";
 import { BoardsApp } from "./web/app/app.tsx";
 import { Board } from "./web/app/board-page.tsx";
@@ -55,14 +53,6 @@ export default defineFacet((_host, self) => {
 		],
 		make: { component: BoardMake },
 		settings: { component: SettingsPart, read: BOARD_READ },
-	});
-	thingPage(self, SourcesKind, {
-		title: messages.message("sourcesKind"),
-		icon: ViewColumn2Icon,
-		views: [
-			{ id: SourcesView, title: messages.message("sourcesKind"), area: "main", component: SourcesBoard, read: SOURCES_READ },
-		],
-		make: { component: SourcesMake },
 	});
 	requestForm(self, Review, ReviewForm);
 	homePart(self, { slot: "tile", part: boardPlugin.id("app"), component: BoardTile });

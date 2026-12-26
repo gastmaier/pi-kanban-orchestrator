@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { Run } from "../server/git.ts";
 import { collect } from "../sources/collect.ts";
-import { columnOf, type Item, shows } from "../sources/items.ts";
+import { type Item, shows, stageOf } from "../sources/items.ts";
 
 const item: Item = {
 	source: "",
@@ -28,19 +28,16 @@ const item: Item = {
 };
 
 describe("sources", () => {
-	it("places an item by what its source says", () => {
-		assert.equal(columnOf(item), "review");
-		assert.equal(columnOf(item, "working"), "agent");
-		assert.equal(columnOf(item, "needs"), "needs");
-		assert.equal(columnOf({ ...item, decision: "approved" }), "ready");
-		assert.equal(columnOf({ ...item, decision: "changes" }), "needs");
-		assert.equal(columnOf({ ...item, draft: true }), "progress");
-		assert.equal(columnOf({ ...item, pull: false }), "backlog");
-		assert.equal(columnOf({ ...item, mine: false, asked: true }), "needs");
-		assert.equal(columnOf({ ...item, mine: false, decision: "approved" }), "review");
-		assert.equal(shows(item, { source: "x", role: "all", assigned: false }), false);
-		assert.equal(shows(item, { source: undefined, role: "review", assigned: false }), false);
-		assert.equal(shows(item, { source: "", role: "mine", assigned: false }), true);
+	it("places an item by what GitHub says", () => {
+		assert.equal(stageOf(item), "review");
+		assert.equal(stageOf({ ...item, decision: "changes" }), "working");
+		assert.equal(stageOf({ ...item, draft: true }), "working");
+		assert.equal(stageOf({ ...item, pull: false }), "backlog");
+		assert.equal(stageOf({ ...item, mine: false, asked: true, draft: true }), "review");
+		assert.equal(shows(item, { source: "x", role: "all" }), false);
+		assert.equal(shows(item, { source: undefined, role: "review" }), false);
+		assert.equal(shows(item, { source: "", role: "me" }), true);
+		assert.equal(shows({ ...item, mine: false, asked: true }, { source: undefined, role: "me" }), false);
 	});
 
 	it("reads every owner with its own token, leaves them out of the rest, and survives one failing", async () => {

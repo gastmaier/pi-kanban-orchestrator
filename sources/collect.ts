@@ -43,7 +43,8 @@ export async function sources(run: Run, cwd: string): Promise<Source[]> {
 		if (owner !== undefined)
 			owned.push({ owner, api: value, tokenCommand: set.get(`kanbanestrator.${owner}.tokencommand`) ?? anyToken });
 	}
-	if (anyApi !== undefined || owned.length === 0 || anyToken !== "")
+	// Nothing set: no sources, and the board shows none.
+	if (anyApi !== undefined || anyToken !== "")
 		owned.unshift({ owner: "", api: anyApi ?? "https://api.github.com", tokenCommand: anyToken });
 	return owned;
 }

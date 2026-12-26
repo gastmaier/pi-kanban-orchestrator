@@ -2,9 +2,8 @@
 
 ### Added
 
-- A "Sources board": your open pull requests, issues and review requests from several GitHub owners on one board,
-  with columns taken from GitHub. It keeps only the last answer. **Start** on an item gives it to an agent through a
-  card of the same place's Board.
+- A board shows your open pull requests, issues and review requests from several GitHub owners in its own columns.
+  **Start** on one gives it to an agent through a card.
 
 ### Changed
 

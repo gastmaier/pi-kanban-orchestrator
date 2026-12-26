@@ -32,6 +32,7 @@ import {
 import { Location, LocationInput } from "@earendil-works/pi-roam/v1/harness";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { messages } from "./messages.ts";
+import { Snapshot } from "./sources/contract.ts";
 import { boardPlugin } from "./plugin.ts";
 
 // ---------------------------------------------------------------- columns
@@ -515,7 +516,7 @@ const BoardKindV3 = BoardKindV2.evolve((e) =>
 );
 
 /** A board: one per workspace, held by every session below it. Version 4 shows what cards changed. */
-export const BoardKind = BoardKindV3.evolve((e) =>
+const BoardKindV4 = BoardKindV3.evolve((e) =>
 	e
 		.addState("changes", arr(ChangeCount))
 		/** Comments on lines the caller may see: sent ones, agents', and their own. */
@@ -568,6 +569,15 @@ export const BoardKind = BoardKindV3.evolve((e) =>
 				"removeNote",
 			],
 		}),
+);
+/** Version 5: GitHub's items beside the cards, read with the machine's tokens and so for Editors. */
+export const BoardKind = BoardKindV4.evolve(
+	(e) =>
+		e
+			.addState("sources", nullable(Snapshot))
+			.addMethod("readSources", obj({}), nul())
+			.addTick("github", { label: messages.message("tickSources"), gives: ["sources", "readSources"] }),
+	{ for: { github: "people" }, atLeast: { github: editor } },
 );
 export type BoardId = IdOf<typeof BoardKind>;
 export const BoardId = str<BoardId>();

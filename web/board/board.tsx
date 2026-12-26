@@ -15,6 +15,7 @@ import { type KeyboardEvent, memo, useEffect, useMemo, useRef, useState } from "
 import { ABANDONED, AT_ONCE_MAX, type Card, type CardId, STAGES, type Status } from "../../contract.ts";
 import { messages } from "../../messages.ts";
 import { inColumn, isAbandoned, orderFor, queueOf } from "../../shared/cards.ts";
+import { useGitHub } from "../../sources/web.tsx";
 import styles from "../board.module.css";
 import type { BoardHeld } from "../board-hold.ts";
 import { byIdOf, CardMenu, isFull, mayMove, type Run } from "../card/actions.tsx";
@@ -64,6 +65,7 @@ export function BoardScreen({
 	const [tab, setTab] = useState<string>();
 	const [archive, setArchive] = useState(false);
 	const byId = byIdOf(held);
+	const github = useGitHub(workspace, board, held, stored, narrow);
 	const cards = useMemo(() => {
 		const base = drag === undefined ? stored : drag.frozen;
 		return moving.size === 0 ? base : base.map((card) => ({ ...card, ...moving.get(card.id) }));
@@ -156,6 +158,12 @@ export function BoardScreen({
 		to?.focus();
 	};
 
+	// GitHub's items go below the cards of each stage's first column.
+	const below = (status: Status) =>
+		status.id !== ABANDONED && statuses.find((each) => each.stage === status.stage)?.id === status.id
+			? github.tiles(status.stage)
+			: [];
+
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: the arrow keys move between the cards inside.
 		<div className={styles.board} data-kanban-board="" onKeyDown={onKey} ref={root}>
@@ -187,6 +195,7 @@ export function BoardScreen({
 				<Capture board={board} held={held} onTold={() => onOrchestrator(true)} />
 			)}
 			<Runs held={held} />
+			{github.bar}
 			<ErrorLine text={action.error} />
 			{narrow ? (
 				<div className={styles.tabs} role="tablist">
@@ -198,7 +207,8 @@ export function BoardScreen({
 							role="tab"
 							type="button"
 						>
-							{status.name} <span className={styles.quiet}>{inColumn(cards, status.id).length}</span>
+							{status.name}{" "}
+							<span className={styles.quiet}>{inColumn(cards, status.id).length + below(status).length}</span>
 						</button>
 					))}
 				</div>
@@ -208,6 +218,7 @@ export function BoardScreen({
 					.filter((status) => !narrow || status.id === shownTab)
 					.map((status) => {
 						const mine = inColumn(cards, status.id);
+						const items = below(status);
 						const takes = dragged !== undefined && mayMove(dragged, status, held);
 						const target = over?.status === status.id && takes;
 						return (
@@ -245,7 +256,7 @@ export function BoardScreen({
 										data-stage={status.id === ABANDONED ? ABANDONED : status.stage}
 									/>
 									{status.name}
-									<span className={styles.quiet}>{mine.length}</span>
+									<span className={styles.quiet}>{mine.length + items.length}</span>
 									{drag !== undefined || held.can.write === undefined ? null : status.stage === "backlog" ? (
 										<QueueAll cards={mine} held={held} onDone={setUndo} run={run} />
 									) : null}
@@ -288,7 +299,8 @@ export function BoardScreen({
 										</div>
 									))}
 									{target && over?.before === "" ? <div data-gap="" /> : null}
-									{mine.length === 0 && !target ? (
+									{items}
+									{mine.length === 0 && items.length === 0 && !target ? (
 										<p className={styles.empty}>
 											{t(stored.length === 0 && status.stage === "backlog" ? "emptyBoard" : "emptyColumn")}
 										</p>

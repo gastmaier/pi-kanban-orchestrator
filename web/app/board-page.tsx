@@ -1,7 +1,6 @@
 // A board as a page: found by its place or itself, with its open card, its orchestrator, its settings or a card's
 // changes.
 
-import type { IdOf } from "@earendil-works/pi-roam/v1";
 import { Button } from "@earendil-works/elanor-react";
 import type { ThingId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
@@ -11,7 +10,6 @@ import {
 	HostedView,
 	NotAvailable,
 	useNarrowViewport,
-	useThing,
 	useThings,
 	useWorkspace,
 	ViewColumn2Icon,
@@ -20,8 +18,6 @@ import { BoardKind, type CardId } from "../../contract.ts";
 import { BoardScreen } from "../board/board.tsx";
 import { OrchestratorPanel } from "../board/orchestrator.tsx";
 import { BoardSettings } from "../board/settings.tsx";
-import { SourcesKind } from "../../sources/contract.ts";
-import { SOURCES_READ, SourcesBoard } from "../../sources/web.tsx";
 import styles from "../board.module.css";
 import { type BoardHeld, useBoard } from "../board-hold.ts";
 import type { Boards } from "../boards.tsx";
@@ -82,7 +78,6 @@ export function AtThing({
 		all.boards.some((board) => board.thing === thing) ||
 		(things.kind === "ready" && things.rows.some((row) => row.thing === thing));
 	if (known) return <AtBoard name={path.at(-1)?.name ?? ""} route={route} thing={thing} workspace={workspace} />;
-	if (all.sources.some((each) => each.thing === thing)) return <AtSources thing={thing} workspace={workspace} />;
 	// Anything else shows as it shows everywhere.
 	return (
 		<HostedView
@@ -91,15 +86,6 @@ export function AtThing({
 			target={{ kind: "thing", workspace, thing }}
 		/>
 	);
-}
-
-function AtSources({ workspace, thing }: { workspace: WorkspaceId; thing: ThingId }) {
-	const hold = useThing(SourcesKind, workspace, thing as IdOf<typeof SourcesKind>, SOURCES_READ);
-	if (hold.kind === "loading") return null;
-	if (hold.kind === "unavailable") return <NotAvailable />;
-	if (hold.kind === "failed") return <ErrorLine text={hold.error} />;
-	const props = { held: hold.held, workspace } as Parameters<typeof SourcesBoard>[0];
-	return <SourcesBoard {...props} />;
 }
 
 function AtBoard({

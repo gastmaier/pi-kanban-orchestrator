@@ -1,8 +1,5 @@
-// What an aggregated board shows, and the rules that place it. No state of its own: a column says what the source says.
+// The rules that place a GitHub item on the board. No state of its own: a column says what GitHub says.
 // Data and pure functions only: the server and the page both import this.
-
-export const COLUMNS = ["needs", "agent", "ready", "review", "progress", "backlog"] as const;
-export type Column = (typeof COLUMNS)[number];
 
 export type Item = {
 	/** The source it came from: an owner, or `""` for the one that covers every other owner. */
@@ -27,28 +24,26 @@ export type Item = {
 	readonly updatedAt: string;
 };
 
-/** `agent`: what the card working on it says, when one does. */
-export function columnOf(item: Item, agent?: "needs" | "working"): Column {
-	if (agent !== undefined) return agent === "needs" ? "needs" : "agent";
-	if (item.asked && !item.mine) return "needs";
+/** The stage of the board's columns it belongs in. */
+export function stageOf(item: Item): "backlog" | "working" | "review" {
+	if (item.asked && !item.mine) return "review";
 	if (!item.pull) return "backlog";
-	if (item.mine && item.decision === "changes") return "needs";
-	if (item.draft) return "progress";
-	return item.mine && item.decision === "approved" ? "ready" : "review";
+	return item.draft || (item.mine && item.decision === "changes") ? "working" : "review";
 }
+
+/** Lower first: what waits for you by name. */
+export const rankOf = (item: Item): number =>
+	item.mine && item.decision !== "waiting" ? 0 : item.asked && item.direct ? 1 : 2;
 
 export type Filter = {
 	/** `undefined`: every source. */
 	readonly source: string | undefined;
-	/** `mine`: what you wrote or are assigned; `review`: what waits for your review. */
-	readonly role: "all" | "mine" | "review";
-	/** Only what you are assigned, or asked to review by name. */
-	readonly assigned: boolean;
+	/** `me`: yours, assigned or asked of you by name; `review`: every review asked of you, teams' too. */
+	readonly role: "me" | "review" | "all";
 };
 
 export function shows(item: Item, filter: Filter): boolean {
 	if (filter.source !== undefined && item.source !== filter.source) return false;
-	if (filter.role === "mine" && !(item.mine || item.assigned)) return false;
-	if (filter.role === "review" && !item.asked) return false;
-	return !filter.assigned || item.assigned || item.direct;
+	if (filter.role === "me") return item.mine || item.assigned || item.direct;
+	return filter.role === "all" || item.asked;
 }

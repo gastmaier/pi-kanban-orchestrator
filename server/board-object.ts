@@ -62,6 +62,7 @@ import { readChanges, readTexts } from "./changes.ts";
 import { linesOf } from "./diff.ts";
 import { newJob } from "./engine.ts";
 import { BoardFiles, FileBox } from "./files.ts";
+import { readSources, SourcesStore } from "../sources/server.ts";
 import { type Place, repoOf, workState } from "./git.ts";
 import { runOn } from "./machine.ts";
 import { BoardStore, changeCard, firstInner, NO_ORCHESTRATOR, type StoredBoard, type StoredCard } from "./store.ts";
@@ -93,6 +94,8 @@ export function serveBoards(host: FacetHost<PiRoamPrincipal>): void {
 			const board = thing as BoardId;
 			const store = self.get(BoardStore, {});
 			const things = self.get(Things, {});
+			const github = self.get(SourcesStore, {});
+			const githubRows = self.liveQuery(github.rows.one, { thing: board }, { first: 1 });
 			const runtime = self.registry(ServerRuntime);
 			const keep = self.registry(MachineConnections);
 			const boardRows = self.liveQuery(store.boards.one, { board }, { first: 1 });
@@ -425,6 +428,16 @@ export function serveBoards(host: FacetHost<PiRoamPrincipal>): void {
 					// A sent one, or an agent's, is anybody's to clear away; a person's draft theirs alone.
 					if (!isBy(by, note) && !note.sent && note.author.kind === "person") no("errorNote");
 					await store.removeNote({ board, card, id }, ctx);
+					return null;
+				},
+				sources: () => self.derive([githubRows], ([{ rows }]) => rows[0]?.body ?? null),
+				readSources: async (_, ctx) => {
+					const { location } = await boardNow(ctx);
+					const body = await readSources(
+						{ things, keep: keep.value, runtime: runtime.value, workspace, folder: location },
+						ctx,
+					);
+					await github.put({ thing: board, body }, ctx);
 					return null;
 				},
 				atOnce: () => self.derive([boardRows], ([{ rows }]) => rows[0]?.atOnce ?? AT_ONCE),

@@ -83,15 +83,15 @@ agents can write it):
 A token needs "Pull requests: read and write". `tokenCommand`'s output is passed to `curl` on its standard input. Pushing
 the branch uses git's own sign-in for `origin`.
 
-## Sources board
+## GitHub on the board
 
-A second kind of board that stores nothing: it shows your open pull requests, issues and review requests, and its
-columns say what GitHub says. Make one in a project (**Sources board**). It reads on that project's machine, from every
-owner that has an `api` in the machine's git config (see above); `kanbanestrator.api` covers all other owners. It reads
-again every five minutes while open. Only Editors may see it, as it reads with the machine's tokens.
+Below its cards, a board shows your open pull requests, issues and review requests from every owner that has an `api` in
+the machine's git config (see above); `kanbanestrator.api` covers all other owners. Issues are in Backlog, drafts and
+pull requests with changes requested in Working, the rest in Review. Nothing of them is stored but the last answer, read
+again every five minutes while open. Only Editors see them, as they are read with the machine's tokens.
 
-**Start** on an item makes a card on the same project's Board and starts it: the orchestrator, sessions and card states
-are that board's. While the card is open, the item shows under **Agent working** or **Needs you**.
+**Start** on one asks what its agent is told, then makes a card on the board and starts it. While the card is open, it
+stands for the item.
 
 ## For agents
 
