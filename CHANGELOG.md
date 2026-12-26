@@ -8,6 +8,7 @@
 
 ### Changed
 
+- The agent's tools are `kanban__…` (was `mitsuhiko__kanbanestrator__board__…`).
 - Pull requests use GitHub's REST API instead of `gh`, with the API's address set in the machine's git config.
 
 ## [0.5.0]

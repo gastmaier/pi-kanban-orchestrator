@@ -9,7 +9,7 @@ export function escaped(text: string): string {
 	return text.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
-const TOOLS = "mitsuhiko__kanbanestrator__board";
+const TOOLS = "kanban";
 
 function by(entry: Entry): string {
 	if (entry.author.kind === "person") return entry.author.name;

@@ -2,7 +2,7 @@
 import { callAnswer } from "@earendil-works/pi-roam/v1/testing";
 import type { BoardId } from "../contract.ts";
 
-export const NS = "tools.mitsuhiko__kanbanestrator__board__";
+export const NS = "tools.kanban__";
 
 /** A turn that runs `code` with `board` and `mine`, the card of the session's worktree. */
 export function turnOn(board: BoardId, code: string): string {

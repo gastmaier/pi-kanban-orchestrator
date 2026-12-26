@@ -3,7 +3,7 @@
 
 import { contribute, defineFacet } from "@earendil-works/pi-roam/v1";
 import { WorkerRuntime } from "@earendil-works/pi-roam/v1/worker";
-import { thingHarness, thingTools } from "@earendil-works/pi-roam/v1/worker/harness";
+import { type SessionObjects, thingHarness } from "@earendil-works/pi-roam/v1/worker/harness";
 import { BoardKind } from "./contract.ts";
 import { boardPlugin } from "./plugin.ts";
 import { isDone } from "./shared/cards.ts";
@@ -32,7 +32,7 @@ export default defineFacet((host, self) => {
 	serveCardAgent(host);
 	contribute(host, boardPlugin.id("section"), (part) => {
 		const session = part.registry(WorkerRuntime).value.session;
-		thingHarness(part, BoardKind, (things) => {
+		thingHarness(part, BoardKind, (things, objects) => {
 			const boards = things.flatMap((held) => {
 				const cards = held.ref.cards;
 				return cards === undefined ? [] : [cards];
@@ -64,6 +64,10 @@ export default defineFacet((host, self) => {
 				return undefined;
 			};
 			return {
+				tools: boardTools(objects.here),
+				ownNamespace: NAMESPACE,
+				// No tools under the kind's long name.
+				kindTools: "withheld",
 				prompt: [
 					{ key: "kanban_card", render: () => mine() },
 					{ key: "kanban_orchestrator", render: () => leading() },
@@ -71,34 +75,39 @@ export default defineFacet((host, self) => {
 			};
 		});
 	});
-	thingTools(self, BoardKind, {
-		description:
-			"Kanban boards: plan work as cards people and agents share, start cards (each gets an agent in a git worktree " +
-			"of its own), and report on your own card.",
-		instructions: INSTRUCTIONS,
-		tools: ({ here }) => [
-			make(here),
-			cards(),
-			card(),
-			create(),
-			edit(),
-			start(),
-			comment(),
-			attach(),
-			attachment(),
-			progress(),
-			ready(),
-			block(),
-			finish(),
-			land(),
-			run(),
-			sendBack(),
-			answer(),
-			landFor(),
-			note(),
-		],
-	});
 });
+
+/** The tools' namespace, the plugin's own: `tools.kanban__ready()`, not the long form its names would give. */
+const NAMESPACE = "kanban";
+
+const DESCRIPTION =
+	"Kanban boards: plan work as cards people and agents share, start cards (each gets an agent in a git worktree of " +
+	"its own), and report on your own card.";
+
+function boardTools(here: SessionObjects["here"]) {
+	const namespace = { name: NAMESPACE, description: DESCRIPTION, instructions: INSTRUCTIONS };
+	return [
+		make(here),
+		cards(),
+		card(),
+		create(),
+		edit(),
+		start(),
+		comment(),
+		attach(),
+		attachment(),
+		progress(),
+		ready(),
+		block(),
+		finish(),
+		land(),
+		run(),
+		sendBack(),
+		answer(),
+		landFor(),
+		note(),
+	].map((tool) => ({ ...tool, name: `${NAMESPACE}__${tool.name.replaceAll("-", "_")}`, namespace }));
+}
 
 const INSTRUCTIONS = `A board has four stages: backlog, working, review, done. A started card gets a session of its own whose agent works in a git worktree on a branch; people look at what it offers and land it. A card in the column \`abandoned\` was given up by people: it is over, but not done, and cards waiting for it still wait. Leave it alone.
 

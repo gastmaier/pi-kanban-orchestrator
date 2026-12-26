@@ -95,7 +95,7 @@ stands for the item.
 
 ## For agents
 
-`mitsuhiko__kanbanestrator__board`, for every session at or below a place with a board:
+`kanban` (`tools.kanban__progress()`), for every session at or below a place with a board:
 
 - `make`, `cards`, `card`, `create`, `edit`, `start`, `comment`, `attach`, `attachment`
 - in the board's orchestrator: `run`, `send-back`, `note` (a comment on lines), `answer`, and `land-card` where the board allows it

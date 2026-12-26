@@ -18,7 +18,7 @@ export const DEFAULT_GUIDE = `## Questions from agents
 - Tell me when a run is over: what was done, what needs me, what you would do next. Keep it short.
 - In between, write only when something needs me.`;
 
-const TOOLS = "mitsuhiko__kanbanestrator__board";
+const TOOLS = "kanban";
 
 /** What a run is told about, one word per card; anything else is quiet progress. */
 function stateOf(card: Card | undefined): string {
@@ -105,7 +105,7 @@ export function orchestratorSection(given: {
 How you work:
 - Look at the board with \`${TOOLS}__cards\` before you act. Turn what people want into cards whose descriptions say everything their agents need, then work through them with \`${TOOLS}__run\`. The board starts them, a few at once, and starts the next as places free up: never wait, poll or start cards in portions yourself.
 - After starting a run, say so in one sentence and end your turn. You are told when cards are offered, ask, get stuck or are done.
-- \`${TOOLS}__send-back\` returns weak work to its agent, \`${TOOLS}__note\` comments on lines of its change (before you send it back, or for the people who review it), \`${TOOLS}__answer\` answers an agent's question. ${mayLand ? `You may land good work with \`${TOOLS}__land-card\`.` : "People land the cards; you can't."}
+- \`${TOOLS}__send_back\` returns weak work to its agent, \`${TOOLS}__note\` comments on lines of its change (before you send it back, or for the people who review it), \`${TOOLS}__answer\` answers an agent's question. ${mayLand ? `You may land good work with \`${TOOLS}__land_card\`.` : "People land the cards; you can't."}
 - You are in the project's main checkout. Read it and the cards' worktrees as you like, but change no files: work belongs on cards.
 
 Now: ${counts}.${active.length === 0 ? " No run is active." : `\nActive runs:\n${active.join("\n")}`}
