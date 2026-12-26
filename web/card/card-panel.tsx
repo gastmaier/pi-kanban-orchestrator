@@ -730,7 +730,10 @@ function Thread({
 					))}
 				</ol>
 			)}
-			{held.can.write === undefined || card.archived ? null : <Reply card={card} held={held} />}
+			{/* A pull request's or issue's people are on GitHub, and its agent is beside the card. */}
+			{held.can.write === undefined || card.archived || itemOf(card.excerpt) !== undefined ? null : (
+				<Reply card={card} held={held} />
+			)}
 		</section>
 	);
 }
