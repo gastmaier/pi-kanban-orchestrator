@@ -9,9 +9,10 @@ import { type BoardId, BoardKind, type Card, type CardId, type Stage } from "../
 import { markOf } from "../shared/cards.ts";
 import { useNow } from "../web/app/me.ts";
 import styles from "../web/board.module.css";
+import { useProject, WorkspaceSelect } from "../web/parts/workspace-select.tsx";
 import type { BoardHeld } from "../web/board-hold.ts";
 import { ago, useT } from "../web/card-state.ts";
-import { type Agent, FOLDER_LINE, type Filter, type Item, itemOf, rankOf, shows, stageOf } from "./items.ts";
+import { type Agent, FOLDER_LINE, inWorkspace, type Filter, type Item, itemOf, rankOf, shows, stageOf } from "./items.ts";
 
 /** How old an answer may be before it is read again. */
 const FRESH_MS = 5 * 60_000;
@@ -136,13 +137,21 @@ export function useGitHub(
 		)
 		.sort((a, b) => rankOf(a) - rankOf(b) || b.updatedAt.localeCompare(a.updatedAt));
 
-	const start = (item: Item, folder: string, prompt: string) => {
+	const start = (item: Item, folder: string, prompt: string, at: string | undefined) => {
 		setAsked(undefined);
 		if (write === undefined) return;
 		const title = `${item.repo}#${item.number} ${item.title}`.slice(0, 200);
 		void starting.run((ctx) =>
 			write.create(
-				{ cards: [{ title, description: `${item.url}\n\n${FOLDER_LINE}${folder}\n\n${prompt}`, begin: "now" }] },
+				{
+					cards: [
+						{
+							title,
+							description: inWorkspace(`${item.url}\n\n${FOLDER_LINE}${folder}\n\n${prompt}`, at),
+							begin: "now",
+						},
+					],
+				},
 				ctx,
 			),
 		);
@@ -266,23 +275,33 @@ export function useGitHub(
 		},
 		dialog:
 			asked === undefined ? null : (
-				<Prompt item={asked} key={asked.url} onClose={() => setAsked(undefined)} onStart={start} />
+				<Prompt
+					item={asked}
+					key={asked.url}
+					onClose={() => setAsked(undefined)}
+					onStart={start}
+					root={workspace}
+				/>
 			),
 	};
 }
 
 /** The agent's prompt, filled in to be changed, before anything starts. */
 function Prompt({
+	root,
 	item,
 	onStart,
 	onClose,
 }: {
+	/** The board's own workspace. */
+	root: WorkspaceId;
 	item: Item;
-	onStart: (item: Item, folder: string, prompt: string) => void;
+	onStart: (item: Item, folder: string, prompt: string, at: string | undefined) => void;
 	onClose: () => void;
 }) {
 	const t = useT();
 	const [prompt, setPrompt] = useState(() => assignment(item));
+	const project = useProject(root);
 	const [folder, setFolder] = useState(() => `~/work/${item.repo.split("/")[1]}`);
 	const dialog = useRef<HTMLDialogElement>(null);
 	useEffect(() => dialog.current?.showModal(), []);
@@ -292,6 +311,7 @@ function Prompt({
 				{item.repo}#{item.number} {item.title}
 			</strong>
 			<span className={styles.quiet}>{item.url}</span>
+			<WorkspaceSelect {...project} />
 			<label className={styles.folder}>
 				{t("sourcesFolder")}
 				<input
@@ -310,9 +330,13 @@ function Prompt({
 			/>
 			<div className={styles.buttons}>
 				<Button
-					disabled={prompt.trim() === "" || !/^(~|\/)/.test(folder.trim())}
+					disabled={
+						prompt.trim() === "" ||
+						!/^(~|\/)/.test(folder.trim()) ||
+						(project.projects.length > 0 && project.workspace === undefined)
+					}
 					hierarchy="primary"
-					onClick={() => onStart(item, folder.trim(), prompt.trim())}
+					onClick={() => onStart(item, folder.trim(), prompt.trim(), project.workspace)}
 				>
 					{t("runAgent")}
 				</Button>

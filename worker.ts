@@ -64,7 +64,16 @@ export default defineFacet((host, self) => {
 				return undefined;
 			};
 			return {
-				tools: boardTools(objects.here),
+				tools: boardTools(objects.here).map((tool) => ({
+					...tool,
+					execute: (async (...args: Parameters<typeof tool.execute>) => {
+						const id = (args[0] as { readonly board?: string }).board;
+						const held = things.find((each) => each.thing === id);
+						if (held !== undefined && held.depth > 1 && mine() === undefined && leading() === undefined)
+							throw new Error("This board is for its cards' agents and its orchestrator.");
+						return tool.execute(...args);
+					}) as typeof tool.execute,
+				})),
 				ownNamespace: NAMESPACE,
 				// No tools under the kind's long name.
 				kindTools: "withheld",

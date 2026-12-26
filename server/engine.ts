@@ -28,7 +28,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import type { InputAuthor } from "@earendil-works/pi-roam/v1/harness";
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
-import { folderOf } from "../sources/items.ts";
+import { folderOf, workspaceOf } from "../sources/items.ts";
 import { madeFolder } from "../sources/server.ts";
 import { makeWorkspace, RequestOutcomeOf, ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections, type MachineKeep } from "@earendil-works/pi-roam/v1/server/environments";
@@ -63,6 +63,7 @@ import {
 	worktreePath,
 } from "./git.ts";
 import { runOn } from "./machine.ts";
+import { parentOf } from "./places.ts";
 import {
 	BoardStore,
 	type Changed,
@@ -485,7 +486,7 @@ class Engine {
 				things,
 				SessionWorkspace,
 				{
-					workspace: board.workspace,
+					workspace: (workspaceOf(card.inner.description) as WorkspaceId | undefined) ?? board.workspace,
 					name: `#${card.body.number} ${card.body.title}`.slice(0, 200),
 					input: {
 						nameFromFirstMessage: false,
@@ -682,7 +683,7 @@ class Engine {
 			} else await removeWorktree(run, repo, place, { tip: row.inner.landedTip });
 		}
 		if (board.config.archiveSessions && row.body.session !== null)
-			await this.#archiveSession(row.body.session, board.workspace, root);
+			await this.#archiveSession(row.body.session, root);
 		await changeCard(
 			store,
 			at,
@@ -725,7 +726,7 @@ class Engine {
 			if (keepBranch) left = ` Its work is on the branch ${place.branch}.`;
 			else if (work === "discard" && state.tip !== "") left = ` Its last commit was ${state.tip}.`;
 		}
-		if (session !== null) await this.#archiveSession(session, board.workspace, root);
+		if (session !== null) await this.#archiveSession(session, root);
 		await changeCard(
 			store,
 			at,
@@ -787,7 +788,9 @@ class Engine {
 		await configure.moveLocation({ conversation: main, location: to }, root);
 	}
 
-	async #archiveSession(session: SessionId, parent: WorkspaceId, root: Root): Promise<void> {
+	async #archiveSession(session: SessionId, root: Root): Promise<void> {
+		const parent = await parentOf(session, root);
+		if (parent === undefined) return;
 		const move = withTicks(await root.get(Workspace, { workspace: parent }), "move");
 		await move?.archiveWorkspace({ workspace: session, archived: true }, root);
 	}

@@ -57,6 +57,7 @@ import {
 	takesPlace,
 	unblocked,
 } from "../shared/cards.ts";
+import { inWorkspace, workspaceOf } from "../sources/items.ts";
 import { withNotes } from "../shared/notes.ts";
 import { DEFAULT_GUIDE } from "../shared/orchestrator.ts";
 import { readChanges, readTexts } from "./changes.ts";
@@ -68,6 +69,7 @@ import { itemOf } from "../sources/items.ts";
 import { machineOf, readSources, SourcesStore } from "../sources/server.ts";
 import { type Place, repoOf, workState } from "./git.ts";
 import { runOn } from "./machine.ts";
+import { parentOf } from "./places.ts";
 import { BoardStore, changeCard, firstInner, NO_ORCHESTRATOR, type StoredBoard, type StoredCard } from "./store.ts";
 
 type Root = Ctx<PiRoamPrincipal>;
@@ -197,7 +199,11 @@ export function serveBoards(host: FacetHost<PiRoamPrincipal>): void {
 				const bodies = all.map((each) => each.body);
 				let order = orderFor(bodies, status, "", "");
 				const made: Card[] = [];
-				for (const input of inputs) {
+				// An agent's cards run in its own workspace, whatever they name.
+				const home = by.kind === "agent" ? await parentOf(by.session, ctx) : undefined;
+				for (const given of inputs) {
+					const input =
+						by.kind === "agent" ? { ...given, description: inWorkspace(given.description ?? "", home) } : given;
 					const card = newCard(input, { status, order, by: responsible, createdFrom: from, blockedBy: [] });
 					if (card.title === "") no("errorCard");
 					made.push(card);
@@ -236,32 +242,37 @@ export function serveBoards(host: FacetHost<PiRoamPrincipal>): void {
 				await change(
 					card,
 					({ body, inner }) => {
+						// Which workspace it runs in is a person's to say.
+						const description =
+							asked.description === undefined || caller.kind !== "agent"
+								? asked.description
+								: inWorkspace(asked.description, workspaceOf(inner.description));
 						const title = asked.title?.trim();
 						if (title === "") no("errorCard");
 						// The agent has read the old one: it hears of the new.
 						const said =
-							asked.description !== undefined &&
-							asked.description !== inner.description &&
+							description !== undefined &&
+							description !== inner.description &&
 							body.session !== null &&
 							body.stage !== "done" &&
 							!(caller.kind === "agent" && caller.session === body.session);
 						return {
 							body: {
 								...(title === undefined ? {} : { title }),
-								...(asked.description === undefined ? {} : { excerpt: excerptOf(asked.description) }),
+								...(description === undefined ? {} : { excerpt: excerptOf(description) }),
 								...(asked.labels === undefined ? {} : { labels: [...new Set(asked.labels)] }),
 								...(asked.blockedBy === undefined ? {} : { blockedBy: [...new Set(asked.blockedBy)] }),
 								...(asked.autoStart === undefined
 									? {}
 									: { autoStart: asked.autoStart && body.stage === "backlog" }),
 							},
-							inner: asked.description === undefined ? {} : { description: asked.description },
+							inner: description === undefined ? {} : { description: description },
 							entries: said
 								? [
 										entry(
 											by,
 											"event",
-											`Changed the card's description. It says now:\n\n${asked.description}`,
+											`Changed the card's description. It says now:\n\n${description}`,
 											"pending",
 										),
 									]
@@ -654,7 +665,7 @@ export function serveBoards(host: FacetHost<PiRoamPrincipal>): void {
 					await sentNotes(card, notes, ctx);
 					return null;
 				},
-				tell: async ({ id, text, files }, ctx) => {
+				tell: async ({ id, text, files, workspace: asked }, ctx) => {
 					const who = ctx.principal;
 					if (who?.kind !== "person") return no("errorPeopleOnly");
 					if (text.trim() === "" && (files ?? []).length === 0) return null;
@@ -667,7 +678,7 @@ export function serveBoards(host: FacetHost<PiRoamPrincipal>): void {
 							things,
 							SessionWorkspace,
 							{
-								workspace: row.workspace,
+								workspace: (asked as WorkspaceId | undefined) ?? row.workspace,
 								name: "Orchestrator",
 								input: {
 									nameFromFirstMessage: false,

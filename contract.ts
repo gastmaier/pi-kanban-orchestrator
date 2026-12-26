@@ -466,7 +466,11 @@ const BoardKindV3 = BoardKindV2.evolve((e) =>
 		/** Active runs, and the last few that ended. */
 		.addState("runs", arr(Run))
 		/** A person's words for the orchestrator; its session is made with the first. `id`: a retry says it once. */
-		.addMethod("tell", obj({ id: str({ min: 1, max: 60 }), text: Text, files: opt(Files) }), nul())
+		.addMethod(
+		"tell",
+		obj({ id: str({ min: 1, max: 60 }), text: Text, files: opt(Files), workspace: opt(str({ min: 1, max: 60 })) }),
+		nul(),
+	)
 		.addMethod("setGuide", obj({ guide: str({ max: 50_000 }) }), nul())
 		.addMethod("stopRun", obj({ run: str() }), nul())
 		// The orchestrator's own.

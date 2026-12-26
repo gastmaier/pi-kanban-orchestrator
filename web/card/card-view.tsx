@@ -21,9 +21,12 @@ function useCardOf(session: SessionId) {
 	// A session's place has the session's id.
 	const own = useWorkspace(session as string as WorkspaceId, ["info"]);
 	const parent = own.kind === "ready" ? own.held.data.info.parent : undefined;
-	const workspace = (parent ?? (session as string)) as WorkspaceId;
-	const things = useThings(workspace, { kind: BoardKind, from: "here" });
-	const thing = parent === undefined || parent === null || things.kind !== "ready" ? undefined : things.rows[0]?.thing;
+	// The board is the nearest one at or above the session's place.
+	const at = (parent ?? (session as string)) as WorkspaceId;
+	const things = useThings(at, { kind: BoardKind });
+	const row = parent === undefined || parent === null || things.kind !== "ready" ? undefined : things.rows.at(0);
+	const thing = row?.thing;
+	const workspace = row?.from ?? at;
 	const hold = useBoard(workspace, thing);
 	if (hold.kind !== "ready" || thing === undefined) return undefined;
 	const card = hold.held.data.cards.find((each) => each.session === session);

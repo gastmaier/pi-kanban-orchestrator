@@ -2,7 +2,7 @@
 // message makes it. Also the strip of its runs above the columns.
 
 import { Button } from "@earendil-works/elanor-react";
-import { uuidv7 } from "@earendil-works/pi-roam/v1";
+import { uuidv7, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	CloseIcon,
 	DockToRightIcon,
@@ -23,10 +23,12 @@ import { byIdOf } from "../card/actions.tsx";
 import { useT } from "../card-state.ts";
 import { WithPanelActions } from "../panel-actions.tsx";
 import { Composer, type DraftNow, useDraft } from "../parts/composer.tsx";
+import { WorkspaceSelect, useProject } from "../parts/workspace-select.tsx";
 import { Wide } from "../slots.ts";
 
 /** Sends a draft to the orchestrator; a retry of the same words says them once. */
-export function useTell(held: BoardHeld, draft: DraftNow, told: () => void) {
+/** `workspace`: where the orchestrator is made, if this is the first it hears. */
+export function useTell(held: BoardHeld, draft: DraftNow, told: () => void, workspace?: string) {
 	const action = useAction(held);
 	const id = useRef(uuidv7());
 	const tell = held.can.write?.tell;
@@ -34,7 +36,15 @@ export function useTell(held: BoardHeld, draft: DraftNow, told: () => void) {
 		if (draft.empty || draft.uploading || tell === undefined) return;
 		void action
 			.run((ctx) =>
-				tell({ id: id.current, text: draft.text.trim(), files: draft.files.map((file) => file.id) }, ctx),
+				tell(
+					{
+						id: id.current,
+						text: draft.text.trim(),
+						files: draft.files.map((file) => file.id),
+						...(workspace === undefined ? {} : { workspace }),
+					},
+					ctx,
+				),
 			)
 			.then((result) => {
 				if (result.kind !== "done") return;
@@ -48,11 +58,14 @@ export function useTell(held: BoardHeld, draft: DraftNow, told: () => void) {
 
 export function OrchestratorPanel({
 	held,
+	root,
 	board,
 	onClose,
 	onGuide,
 }: {
 	held: BoardHeld;
+	/** The board's own workspace. */
+	root: WorkspaceId;
 	board: string;
 	onClose: () => void;
 	onGuide: () => void;
@@ -101,7 +114,7 @@ export function OrchestratorPanel({
 			{session === null ? (
 				<>
 					<header className={styles.panelHead}>{head}</header>
-					<First board={board} held={held} />
+					<First board={board} held={held} root={root} />
 				</>
 			) : (
 				<div className={styles.session}>
@@ -115,10 +128,11 @@ export function OrchestratorPanel({
 }
 
 /** Before its first message: what it is for, in things one might ask of it. */
-function First({ held, board }: { held: BoardHeld; board: string }) {
+function First({ held, board, root }: { held: BoardHeld; board: string; root: WorkspaceId }) {
+	const project = useProject(root);
 	const t = useT();
 	const draft = useDraft(held, `${board}:orchestrator`);
-	const { send, pending, error } = useTell(held, draft, () => {});
+	const { send, pending, error } = useTell(held, draft, () => {}, project.workspace);
 	return (
 		<div className={styles.details}>
 			<p>{t("orchestratorIntro")}</p>
@@ -129,6 +143,7 @@ function First({ held, board }: { held: BoardHeld; board: string }) {
 					</button>
 				))}
 			</div>
+			<WorkspaceSelect {...project} />
 			<Composer
 				autoFocus
 				draft={draft}

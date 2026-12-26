@@ -58,12 +58,15 @@ shows in To do.
 
 ## Settings of a board
 
-The branch to land in, as one commit, a merge or a rebase; locally, pushed to `origin`, or as a GitHub pull request
-(see below). Commands to set up a worktree and to check the merged result. Whether agents may land on their own.
-Where worktrees go: `.worktrees` in the project by default, kept out of `git status`.
+The board's instructions, folder, how many agents work at once, pause, whether finished sessions are archived, and its
+columns. A card lands as one commit on the repository's default branch, locally, when a person says so. Its worktree goes
+in `.worktrees` in the project, kept out of `git status`.
 
-With worktrees inside the project, agents get the project's AGENTS.md and the worktree's. They are told the worktree's
-counts. A folder outside the project (`../name`) avoids it.
+## Where agents run
+
+A board at the top serves every project: **Run agent** and the orchestrator's first message ask which workspace (project)
+the session is made in. An agent's own cards run in its workspace. Above a session's own project, only its cards' agents
+and its orchestrator may use the board.
 
 ## GitHub's address and tokens
 

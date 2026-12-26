@@ -58,26 +58,7 @@ export function BoardSettings({ workspace, held }: { workspace: WorkspaceId; hel
 	const setStatuses = (next: readonly Status[]) => {
 		if (edit !== undefined) void action.overlap((ctx) => edit.configure({ statuses: [...next] }, ctx));
 	};
-	const choice = <K extends "shape" | "publish">(key: K, label: string, values: readonly Config[K][]) => (
-		<Row label={label}>
-			{(id) => (
-				<select
-					className={styles.select}
-					disabled={off}
-					id={id}
-					onChange={(event) => set({ [key]: event.target.value } as Partial<Config>)}
-					value={config[key]}
-				>
-					{values.map((value) => (
-						<option key={value} value={value}>
-							{t(`${key}_${value}` as "shape_squash")}
-						</option>
-					))}
-				</select>
-			)}
-		</Row>
-	);
-	const check = (key: "paused" | "agentsLand" | "archiveSessions", label: string, help?: string) => (
+	const check = (key: "paused" | "archiveSessions", label: string, help?: string) => (
 		<Row help={help} label={label}>
 			{(id) => (
 				<input
@@ -139,53 +120,7 @@ export function BoardSettings({ workspace, held }: { workspace: WorkspaceId; hel
 				)}
 			</Row>
 			{check("paused", t("pause"), t("pauseHelp"))}
-			<Row label={t("base")}>
-				{(id) => (
-					<Text
-						disabled={off}
-						id={id}
-						onDone={(base) => set({ base: base.trim() })}
-						placeholder={t("baseDefault")}
-						value={config.base}
-					/>
-				)}
-			</Row>
-			{choice("shape", t("shape"), ["squash", "merge", "rebase"])}
-			{choice("publish", t("publish"), ["local", "push", "pr"])}
-			{check("agentsLand", t("agentsLand"), t("agentsLandHelp"))}
 			{check("archiveSessions", t("archiveSessions"))}
-			<Row help={t("checksHelp")} label={t("checks")}>
-				{(id) => (
-					<Text
-						disabled={off}
-						id={id}
-						lines
-						onDone={(text) => set({ checks: linesOf(text) })}
-						value={config.checks.join("\n")}
-					/>
-				)}
-			</Row>
-			<Row help={t("setupHelp")} label={t("setup")}>
-				{(id) => (
-					<Text
-						disabled={off}
-						id={id}
-						lines
-						onDone={(text) => set({ setup: linesOf(text) })}
-						value={config.setup.join("\n")}
-					/>
-				)}
-			</Row>
-			<Row help={t("worktreesHelp")} label={t("worktrees")}>
-				{(id) => (
-					<Text
-						disabled={off}
-						id={id}
-						onDone={(text) => set({ worktrees: text.trim() || ".worktrees" })}
-						value={config.worktrees}
-					/>
-				)}
-			</Row>
 			<section className={styles.block}>
 				<h3>{t("columns")}</h3>
 				<p className={styles.quiet}>{t("columnsHelp")}</p>
@@ -243,10 +178,6 @@ export function BoardSettings({ workspace, held }: { workspace: WorkspaceId; hel
 			</section>
 		</div>
 	);
-}
-
-function linesOf(text: string): string[] {
-	return text.split("\n").flatMap((line) => (line.trim() === "" ? [] : [line.trim()]));
 }
 
 function Row({

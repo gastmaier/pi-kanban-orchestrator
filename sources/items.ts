@@ -66,5 +66,19 @@ export const FOLDER_LINE = "Working directory: ";
 export const folderOf = (description: string): string | undefined =>
 	description.split("\n").find((line) => line.startsWith(FOLDER_LINE))?.slice(FOLDER_LINE.length).trim() || undefined;
 
+/** The line of a card's description that names the workspace its agent's session is made in. */
+const WORKSPACE_LINE = "Workspace: ";
+
+export const workspaceOf = (description: string): string | undefined =>
+	description.split("\n").find((line) => line.startsWith(WORKSPACE_LINE))?.slice(WORKSPACE_LINE.length).trim() ||
+	undefined;
+
+/** The description naming `workspace` and no other; `undefined`: naming none. */
+export const inWorkspace = (description: string, workspace: string | undefined): string => {
+	const rest = description.split("\n").filter((line) => !line.startsWith(WORKSPACE_LINE));
+	if (workspace !== undefined) rest.push("", `${WORKSPACE_LINE}${workspace}`);
+	return rest.join("\n").trim();
+};
+
 /** What an item's agent is doing, as the board's filter names it. */
 export type Agent = "none" | "running" | "needs" | "stuck" | "idle" | "done";

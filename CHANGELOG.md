@@ -2,6 +2,9 @@
 
 ### Added
 
+- Run agent and the first message to the orchestrator pick the workspace (project) the session is made in, so one
+  board at the top can serve every project. Above a session's own project, only its cards' agents and its
+  orchestrator may use a board.
 - In a card's session the card is a view beside the conversation, moved and sized as any other. A widened card is that
   session, and the card's and the orchestrator's buttons are in their session's header instead of a row above it.
 - Choose the working directory of an agent started on an item.
@@ -12,6 +15,8 @@
 
 ### Changed
 
+- Board settings no longer ask for checks before landing, worktree setup and folder, landing branch, land shape,
+  publishing or whether agents may land: a board uses the defaults.
 - The new-card field at the top of a board is gone.
 - The agent's tools are `kanban__…` (was `mitsuhiko__kanbanestrator__board__…`).
 - Pull requests use GitHub's REST API instead of `gh`, with the API's address set in the machine's git config.

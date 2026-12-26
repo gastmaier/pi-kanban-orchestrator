@@ -195,6 +195,7 @@ export function Board({
 			{narrow || (card === undefined && !leading) ? null : <Resizer column="panel" />}
 			{leading ? (
 				<OrchestratorPanel
+					root={workspace}
 					board={thing}
 					held={held}
 					onClose={() => route.go(MAIN)}
