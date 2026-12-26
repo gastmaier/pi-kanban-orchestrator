@@ -14,7 +14,7 @@ export const messages = boardPlugin.messages({
 		sourcesUpdated: (when: string) => (when === "" ? "Updated just now" : `Updated ${when} ago`),
 		sourcesTitle: "Sources",
 		sourcesEmpty: "Nothing here",
-		sourcesNoBoard: "To start agents from here, add a Board to this place.",
+		sourcesFilters: "Filters",
 		sourcesRefresh: "Refresh",
 		sourcesSource: "Source",
 		sourcesRole: "Role",

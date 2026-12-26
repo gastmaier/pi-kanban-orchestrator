@@ -9,7 +9,9 @@ import {
 	type ThingViewProps,
 	useAction,
 	useLinks,
+	useMakeIn,
 	useMakeState,
+	useNarrowViewport,
 	useThings,
 } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useEffect, useState } from "react";
@@ -67,6 +69,12 @@ export function SourcesBoard({ workspace, held }: ThingViewProps<typeof SourcesK
 	const cards = board?.held.data.cards ?? [];
 	const byId = new Map(cards.map((card) => [card.id, card]));
 	const starting = useAction(board?.held);
+	const makeIn = useMakeIn();
+	const adding = useAction(undefined);
+	/** An item whose agent starts as soon as the Board made for it is there. */
+	const [waiting, setWaiting] = useState<Item>();
+	const narrow = useNarrowViewport();
+	const [tab, setTab] = useState<Column>("needs");
 	const onBoard = (piece: string[]) =>
 		board === undefined
 			? undefined
@@ -81,13 +89,24 @@ export function SourcesBoard({ workspace, held }: ThingViewProps<typeof SourcesK
 		const mark = markOf(card, byId);
 		return ["failed", "asking", "stalled", "review"].includes(mark) ? "needs" : "working";
 	};
-	const start = (item: Item) => {
+	const create = (item: Item) => {
 		if (write === undefined) return;
 		const title = `${item.repo}#${item.number} ${item.title}`.slice(0, 200);
 		void starting.run((ctx) =>
 			write.create({ cards: [{ title, description: assignment(item), begin: "now" }] }, ctx),
 		);
 	};
+	const start = (item: Item) => {
+		if (board !== undefined) return create(item);
+		setWaiting(item);
+		void adding.run((ctx) => makeIn(workspace, BoardKind, { name: "Board", input: {} }, ctx));
+	};
+	// biome-ignore lint/correctness/useExhaustiveDependencies: once the Board is there.
+	useEffect(() => {
+		if (waiting === undefined || write === undefined) return;
+		setWaiting(undefined);
+		create(waiting);
+	}, [waiting, write === undefined]);
 	const read = held.can.read;
 	const snapshot = held.data.snapshot;
 	const action = useAction(held);
@@ -109,73 +128,86 @@ export function SourcesBoard({ workspace, held }: ThingViewProps<typeof SourcesK
 	const items = (snapshot?.items ?? []).filter(
 		(item) => shows(item, filter) && (sought === "" || `${item.repo} ${item.title}`.toLowerCase().includes(sought)),
 	);
+	const columnItems = (column: Column) => items.filter((item) => columnOf(item, agentOf(cardOf(item))) === column);
+	const when =
+		snapshot === null ? "" : t("sourcesUpdated", now - snapshot.readAt < 60_000 ? "" : ago(snapshot.readAt, now, t));
+	const filters = (
+		<div className={styles.boardHead} style={{ flexWrap: "wrap" }}>
+			<input
+				aria-label={t("sourcesSearch")}
+				className={styles.select}
+				onChange={(event) => setWords(event.target.value)}
+				placeholder={t("sourcesSearch")}
+				type="search"
+				value={words}
+			/>
+			<select
+				aria-label={t("sourcesSource")}
+				className={styles.select}
+				onChange={(event) =>
+					setFilter({ ...filter, source: event.target.value === "*" ? undefined : event.target.value })
+				}
+				value={filter.source ?? "*"}
+			>
+				<option value="*">{t("sourcesAll")}</option>
+				{snapshot?.sources.map((source) => (
+					<option key={source.owner} value={source.owner}>
+						{name(source.owner)}
+					</option>
+				))}
+			</select>
+			<select
+				aria-label={t("sourcesRole")}
+				className={styles.select}
+				onChange={(event) => setFilter({ ...filter, role: event.target.value as Filter["role"] })}
+				value={filter.role}
+			>
+				<option value="all">{t("sourcesRoleAll")}</option>
+				<option value="mine">{t("sourcesRoleMine")}</option>
+				<option value="review">{t("sourcesRoleReview")}</option>
+			</select>
+			<label className={styles.check}>
+				<input
+					checked={filter.assigned}
+					onChange={(event) => setFilter({ ...filter, assigned: event.target.checked })}
+					type="checkbox"
+				/>
+				{t("sourcesAssigned")}
+			</label>
+		</div>
+	);
 	return (
 		<div className={styles.board}>
 			<header className={styles.boardHead}>
 				<h1>{t("sourcesTitle")}</h1>
 				<span className={styles.grow} />
-				<span className={styles.quiet}>
-					{action.pending
-						? t("sourcesReading")
-						: snapshot === null
-							? ""
-							: t("sourcesUpdated", now - snapshot.readAt < 60_000 ? "" : ago(snapshot.readAt, now, t))}
-				</span>
+				{narrow ? null : <span className={styles.quiet}>{action.pending ? t("sourcesReading") : when}</span>}
 				<Button disabled={action.pending || read === undefined} hierarchy="secondary" onClick={load}>
-					{t("sourcesRefresh")}
+					{action.pending && narrow ? t("sourcesReading") : t("sourcesRefresh")}
 				</Button>
 				{board === undefined ? null : (
-					<a className={styles.lead} href={onBoard(["~orchestrator"])} style={{ textDecoration: "none" }}>
+					<a
+						aria-label={t("orchestrator")}
+						className={styles.lead}
+						href={onBoard(["~orchestrator"])}
+						style={{ textDecoration: "none" }}
+					>
 						<SmartToyIcon />
-						{t("orchestrator")}
+						{narrow ? null : t("orchestrator")}
 					</a>
 				)}
 			</header>
-			<div className={styles.boardHead}>
-				<input
-					aria-label={t("sourcesSearch")}
-					className={styles.select}
-					onChange={(event) => setWords(event.target.value)}
-					placeholder={t("sourcesSearch")}
-					type="search"
-					value={words}
-				/>
-				<select
-					aria-label={t("sourcesSource")}
-					className={styles.select}
-					onChange={(event) =>
-						setFilter({ ...filter, source: event.target.value === "*" ? undefined : event.target.value })
-					}
-					value={filter.source ?? "*"}
-				>
-					<option value="*">{t("sourcesAll")}</option>
-					{snapshot?.sources.map((source) => (
-						<option key={source.owner} value={source.owner}>
-							{name(source.owner)}
-						</option>
-					))}
-				</select>
-				<select
-					aria-label={t("sourcesRole")}
-					className={styles.select}
-					onChange={(event) => setFilter({ ...filter, role: event.target.value as Filter["role"] })}
-					value={filter.role}
-				>
-					<option value="all">{t("sourcesRoleAll")}</option>
-					<option value="mine">{t("sourcesRoleMine")}</option>
-					<option value="review">{t("sourcesRoleReview")}</option>
-				</select>
-				<label className={styles.check}>
-					<input
-						checked={filter.assigned}
-						onChange={(event) => setFilter({ ...filter, assigned: event.target.checked })}
-						type="checkbox"
-					/>
-					{t("sourcesAssigned")}
-				</label>
-			</div>
-			<ErrorLine text={action.error ?? starting.error} />
-			{board === undefined ? <p className={styles.quiet}>{t("sourcesNoBoard")}</p> : null}
+			{narrow ? (
+				<details>
+					<summary className={styles.quiet}>
+						{t("sourcesFilters")} · {when}
+					</summary>
+					{filters}
+				</details>
+			) : (
+				filters
+			)}
+			<ErrorLine text={action.error ?? starting.error ?? adding.error} />
 			{snapshot?.sources
 				.filter((source) => source.error !== "" || source.more)
 				.map((source) => (
@@ -183,16 +215,33 @@ export function SourcesBoard({ workspace, held }: ThingViewProps<typeof SourcesK
 						{name(source.owner)}: {source.error === "" ? t("sourcesMore") : source.error}
 					</p>
 				))}
+			{narrow ? (
+				<div className={styles.tabs} role="tablist">
+					{COLUMNS.map((column) => (
+						<button
+							aria-selected={column === tab}
+							key={column}
+							onClick={() => setTab(column)}
+							role="tab"
+							type="button"
+						>
+							{t(`column_${column}`)} <span className={styles.quiet}>{columnItems(column).length}</span>
+						</button>
+					))}
+				</div>
+			) : null}
 			<div className={styles.columns}>
-				{COLUMNS.map((column) => {
-					const rows = items.filter((item) => columnOf(item, agentOf(cardOf(item))) === column);
+				{COLUMNS.filter((column) => !narrow || column === tab).map((column) => {
+					const rows = columnItems(column);
 					return (
 						<section aria-label={t(`column_${column}`)} className={styles.column} key={column}>
-							<h2>
-								<span className={styles.stageDot} data-stage={DOT[column]} />
-								{t(`column_${column}`)}
-								<span className={styles.quiet}>{rows.length}</span>
-							</h2>
+							{narrow ? null : (
+								<h2>
+									<span className={styles.stageDot} data-stage={DOT[column]} />
+									{t(`column_${column}`)}
+									<span className={styles.quiet}>{rows.length}</span>
+								</h2>
+							)}
 							<div className={styles.cards}>
 								{rows.map((item) => {
 									const card = cardOf(item);
@@ -202,10 +251,10 @@ export function SourcesBoard({ workspace, held }: ThingViewProps<typeof SourcesK
 												<a className={styles.link} href={onBoard(["~card", card.id])}>
 													#{card.number} {shownOf(card, byId, t).label ?? t("working")}
 												</a>
-											) : write === undefined ? null : (
+											) : (
 												<button
 													className={styles.quickStart}
-													disabled={starting.pending}
+													disabled={starting.pending || adding.pending || waiting !== undefined}
 													onClick={() => start(item)}
 													type="button"
 												>
