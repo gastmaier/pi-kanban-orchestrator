@@ -5,7 +5,7 @@
 
 import type { Run } from "../server/git.ts";
 import { endpoint, GitHubProblem, refusal, request, settings } from "../server/github.ts";
-import type { Item } from "./items.ts";
+import { type Branches, type Item, type Stack, stacksOf } from "./items.ts";
 
 /** `owner` `""`: every owner without a source of their own. */
 export type Source = { readonly owner: string; readonly url: string; readonly tokenCommand: string };
@@ -34,6 +34,10 @@ type Node = {
 	readonly updatedAt: string;
 	readonly isDraft?: boolean;
 	readonly reviewDecision?: string | null;
+	readonly baseRefName?: string;
+	readonly headRefName?: string;
+	/** `null`: the fork is gone. */
+	readonly headRepository?: { readonly nameWithOwner: string } | null;
 	readonly author: { readonly login: string } | null;
 	readonly repository: { readonly nameWithOwner: string };
 	readonly assignees: { readonly nodes: readonly { readonly login: string }[] };
@@ -43,7 +47,7 @@ const SHARED = "number title url updatedAt author { login } repository { nameWit
 const QUERY = `query($query: String!, $cursor: String) {
   search(query: $query, type: ISSUE, first: ${PAGE}, after: $cursor) {
     pageInfo { hasNextPage endCursor }
-    nodes { ... on PullRequest { ${SHARED} isDraft reviewDecision } ... on Issue { ${SHARED} } }
+    nodes { ... on PullRequest { ${SHARED} isDraft reviewDecision baseRefName headRefName headRepository { nameWithOwner } } ... on Issue { ${SHARED} } }
   }
 }`;
 
@@ -93,7 +97,12 @@ function itemFrom(node: Node, source: Source, me: string): Item {
 	};
 }
 
-async function read(run: Run, cwd: string, source: Source, all: readonly Source[]): Promise<{ items: Item[]; more: boolean }> {
+async function read(
+	run: Run,
+	cwd: string,
+	source: Source,
+	all: readonly Source[],
+): Promise<{ items: Item[]; branches: Branches[]; more: boolean }> {
 	const { viewer } = await graphql<{ viewer: { login: string } }>(run, cwd, source, "query { viewer { login } }", {});
 	const me = viewer.login;
 	// The source that covers everything leaves out the owners that have one of their own.
@@ -102,6 +111,7 @@ async function read(run: Run, cwd: string, source: Source, all: readonly Source[
 			? all.filter((each) => each.owner !== "").map((each) => ` -org:${each.owner}`).join("")
 			: ` org:${source.owner}`;
 	const items = new Map<string, Item>();
+	const branches = new Map<string, Branches>();
 	let more = false;
 	// Each query says `is:pr` or `is:issue`: without it, a fine-grained token's search silently finds nothing.
 	const searches = ([
@@ -119,6 +129,12 @@ async function read(run: Run, cwd: string, source: Source, all: readonly Source[
 		const { asked, direct } = found;
 		more ||= found.more;
 		for (const node of found.nodes) {
+			if (node.headRepository)
+				branches.set(node.url, {
+					url: node.url,
+					head: `${node.headRepository.nameWithOwner}:${node.headRefName}`,
+					base: `${node.repository.nameWithOwner}:${node.baseRefName}`,
+				});
 			const before = items.get(node.url);
 			items.set(node.url, {
 				...itemFrom(node, source, me),
@@ -127,7 +143,7 @@ async function read(run: Run, cwd: string, source: Source, all: readonly Source[
 			});
 		}
 	}
-	return { items: [...items.values()], more };
+	return { items: [...items.values()], branches: [...branches.values()], more };
 }
 
 const ITEM_FIELDS = `__typename ... on PullRequest { ${SHARED} state isDraft reviewDecision } ... on Issue { ${SHARED} state }`;
@@ -152,16 +168,16 @@ export async function collect(
 	run: Run,
 	cwd: string,
 	wanted: readonly string[] = [],
-): Promise<{ items: Item[]; sources: SourceState[] }> {
+): Promise<{ items: Item[]; sources: SourceState[]; stacks: Stack[] }> {
 	const all = await sources(run, cwd);
 	const answers = await Promise.all(
 		all.map(async (source) => {
 			try {
-				const { items, more } = await read(run, cwd, source, all);
-				return { items, state: { owner: source.owner, error: "", more } };
+				const { items, branches, more } = await read(run, cwd, source, all);
+				return { items, branches, state: { owner: source.owner, error: "", more } };
 			} catch (problem) {
 				if (!(problem instanceof GitHubProblem)) throw problem;
-				return { items: [], state: { owner: source.owner, error: problem.message, more: false } };
+				return { items: [], branches: [], state: { owner: source.owner, error: problem.message, more: false } };
 			}
 		}),
 	);
@@ -181,5 +197,6 @@ export async function collect(
 	return {
 		items: [...items.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
 		sources: answers.map((answer) => answer.state),
+		stacks: stacksOf(answers.flatMap((answer) => answer.branches)),
 	};
 }

@@ -53,6 +53,7 @@ export const messages = boardPlugin.messages({
 		itemOutdated: "outdated",
 		itemDescription: "Description",
 		sourcesDraft: "Draft",
+		sourcesStack: "Stack:",
 		sourcesApproved: "Approved",
 		sourcesChanges: "Changes requested",
 		sourcesAsked: "Your review",

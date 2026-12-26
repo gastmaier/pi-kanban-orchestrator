@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { Run } from "../server/git.ts";
 import { collect } from "../sources/collect.ts";
-import { type Item, shows, stageOf } from "../sources/items.ts";
+import { type Item, shows, stacksOf, stageOf } from "../sources/items.ts";
 
 const item: Item = {
 	source: "",
@@ -40,6 +40,20 @@ describe("sources", () => {
 		assert.equal(shows(item, { source: undefined, role: "review" }), false);
 		assert.equal(shows(item, { source: "", role: "me" }), true);
 		assert.equal(shows({ ...item, mine: false, asked: true }, { source: undefined, role: "me" }), false);
+	});
+
+	it("chains pull requests whose base is another's head, up to a fork", () => {
+		const pull = (url: string, base: string) => ({ url, head: url, base });
+		const stacks = stacksOf([pull("c", "b"), pull("a", "main"), pull("b", "a"), pull("x", "main")]);
+		assert.deepEqual(
+			stacks.map((each) => [each.url, each.chain.join("")]),
+			[["c", "abc"], ["a", "abc"], ["b", "abc"]],
+		);
+		const forked = stacksOf([pull("a", "main"), pull("b", "a"), pull("c", "a")]);
+		assert.deepEqual(
+			forked.map((each) => [each.url, each.chain.join("")]),
+			[["b", "ab"], ["c", "ac"]],
+		);
 	});
 
 	it("reads every owner behind its own path, leaves them out of the rest, and survives one failing", async () => {

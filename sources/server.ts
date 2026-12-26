@@ -24,16 +24,18 @@ import { boardPlugin } from "../plugin.ts";
 import { GitProblem, type Run } from "../server/git.ts";
 import { runOn } from "../server/machine.ts";
 import { collect } from "./collect.ts";
-import { Snapshot } from "./contract.ts";
+import { Snapshot, Stacks } from "./contract.ts";
 
 const Row = obj({ thing: str(), body: Snapshot });
+const StackRow = obj({ thing: str(), body: Stacks });
 
 export const SourcesStore = boardPlugin.local("sources-store", {
 	version: 1,
 	params: {},
 	members: {
 		rows: queries(Row, { one: obj({ thing: str() }) }),
-		put: method(Row),
+		stacks: queries(StackRow, { one: obj({ thing: str() }) }),
+		put: method(obj({ thing: str(), body: Snapshot, stacks: Stacks })),
 	},
 });
 
@@ -43,16 +45,32 @@ const Snapshots = boardPlugin.table("github-answers", {
 	key: ["thing"],
 });
 
+const Stacked = boardPlugin.table("github-stacks", {
+	version: 1,
+	columns: { thing: str(), body: json(Stacks, { version: 1 }) },
+	key: ["thing"],
+});
+
 export function serveSourcesStore(host: FacetHost<PiRoamPrincipal>): void {
 	host.serve(SourcesStore, (_params, self) => {
 		const snapshots = self.table(Snapshots);
+		const stacked = self.table(Stacked);
 		return {
 			rows: self.queries(
 				snapshots,
 				{ map: (row) => row, reads: ["thing", "body"] },
 				{ one: ({ thing }: { thing: string }) => query(Snapshots).where((row) => eq(row.thing, thing)) },
 			),
-			put: (row, ctx) => self.tx(async (tx) => void tx.put(snapshots, row), ctx),
+			stacks: self.queries(
+				stacked,
+				{ map: (row) => row, reads: ["thing", "body"] },
+				{ one: ({ thing }: { thing: string }) => query(Stacked).where((row) => eq(row.thing, thing)) },
+			),
+			put: ({ thing, body, stacks }, ctx) =>
+				self.tx(async (tx) => {
+					tx.put(snapshots, { thing, body });
+					tx.put(stacked, { thing, body: stacks });
+				}, ctx),
 		};
 	});
 }

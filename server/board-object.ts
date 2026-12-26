@@ -104,6 +104,7 @@ export function serveBoards(host: FacetHost<PiRoamPrincipal>): void {
 			const githubRows = self.liveQuery(github.rows.one, { thing: board }, { first: 1 });
 			const runtime = self.registry(ServerRuntime);
 			const keep = self.registry(MachineConnections);
+			const stackRows = self.liveQuery(github.stacks.one, { thing: board }, { first: 1 });
 			const boardRows = self.liveQuery(store.boards.one, { board }, { first: 1 });
 			const box = () => new FileBox(runtime.value.dataDir);
 			const manages = granted.has("manage");
@@ -443,17 +444,18 @@ export function serveBoards(host: FacetHost<PiRoamPrincipal>): void {
 					return null;
 				},
 				sources: () => self.derive([githubRows], ([{ rows }]) => rows[0]?.body ?? null),
+				stacks: () => self.derive([stackRows], ([{ rows }]) => rows[0]?.body ?? null),
 				readSources: async (_, ctx) => {
 					const { location } = await boardNow(ctx);
 					const wanted = (await store.cardsNow({ board }, ctx)).flatMap(
 						(each) => (each.body.archived ? undefined : itemOf(each.inner.description)) ?? [],
 					);
-					const body = await readSources(
+					const { stacks, ...body } = await readSources(
 						{ things, keep: keep.value, runtime: runtime.value, workspace, folder: location },
 						[...new Set(wanted)],
 						ctx,
 					);
-					await github.put({ thing: board, body }, ctx);
+					await github.put({ thing: board, body, stacks }, ctx);
 					return null;
 				},
 				readItem: async ({ card }, ctx) => {

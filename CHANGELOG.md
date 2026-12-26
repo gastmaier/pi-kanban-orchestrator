@@ -17,6 +17,7 @@
 
 ### Changed
 
+- A stacked pull request shows its stack, and its agent is told of it.
 - On a phone the columns lie side by side and snap into place when swiped, instead of one column behind tabs.
 - The Kanbanestrator app (sidebar, To do, overview, inbox, sessions), its Home tile, adding boards from it and editing
   columns are gone: the board is the view of its thing.

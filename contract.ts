@@ -31,7 +31,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { Location, LocationInput } from "@earendil-works/pi-roam/v1/harness";
 import { messages } from "./messages.ts";
-import { Detail, Snapshot } from "./sources/contract.ts";
+import { Detail, Snapshot, Stacks } from "./sources/contract.ts";
 import { boardPlugin } from "./plugin.ts";
 
 // ---------------------------------------------------------------- columns
@@ -565,9 +565,8 @@ const BoardKindV4 = BoardKindV3.evolve((e) =>
 			],
 		}),
 );
-/** Version 5: GitHub's items beside the cards, read with the machine's tokens and so for Editors. */
 /** Version 5: GitHub's items beside the cards, and deleting a card once nothing of it is on disk. */
-export const BoardKind = BoardKindV4.evolve(
+const BoardKindV5 = BoardKindV4.evolve(
 	(e) =>
 		e
 			.addState("sources", nullable(Snapshot))
@@ -580,6 +579,10 @@ export const BoardKind = BoardKindV4.evolve(
 			})
 			.changeTick("manage", { gives: ["read", "land", "archive", "setResponsible", "removeCard"] }),
 	{ for: { github: "people" }, atLeast: { github: editor } },
+);
+/** Version 6: which pull requests are stacked on each other. */
+export const BoardKind = BoardKindV5.evolve((e) =>
+	e.addState("stacks", nullable(Stacks)).changeTick("github", { gives: ["sources", "stacks", "readSources", "readItem"] }),
 );
 export type BoardId = IdOf<typeof BoardKind>;
 export const BoardId = str<BoardId>();

@@ -4,7 +4,7 @@
 import { Button } from "@earendil-works/elanor-react";
 import type { ThingId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, useAction, useThing } from "@earendil-works/pi-roam/v1/web";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { type BoardId, BoardKind, type Card, type CardId, type Stage } from "../contract.ts";
 import { markOf } from "../shared/cards.ts";
 import { useNow } from "../web/app/me.ts";
@@ -16,7 +16,7 @@ import { type Agent, FOLDER_LINE, inWorkspace, type Filter, type Item, itemOf, r
 
 /** How old an answer may be before it is read again. */
 const FRESH_MS = 5 * 60_000;
-const READ = ["sources"] as const;
+const READ = ["sources", "stacks"] as const;
 
 type Preset = "review" | "resolve" | "fix" | "investigate";
 
@@ -24,6 +24,15 @@ const presetsOf = (item: Item): readonly Preset[] => (item.pull ? ["review", "re
 
 /** The one an item starts with: someone else's pull request is reviewed, yours has its reviews resolved. */
 const firstOf = (item: Item): Preset => (!item.pull ? "fix" : item.mine ? "resolve" : "review");
+
+/** What a stacked pull request adds to what is asked. */
+function stacked(chain: readonly string[], preset: Preset): string {
+	if (chain.length === 0) return "";
+	const list = `This pull request is in a stack, each one based on the branch of the one before (bottom first):\n${chain.map((url) => `- ${url}`).join("\n")}\n`;
+	return preset === "review"
+		? `\n\n${list}Review its own changes, reading the ones below it as their base.`
+		: `\n\n${list}Keep each change in the pull request it belongs to, and rebase with \`git rebase --update-refs\` so the branches of the stack move together.`;
+}
 
 /** What each preset asks, and how its card is left. Written as a person asks: what to do. */
 function task(item: Item, preset: Preset): string {
@@ -69,8 +78,8 @@ function task(item: Item, preset: Preset): string {
 }
 
 /** What the person is offered to tell a card's agent. The item's address goes before it: the card is found by that. */
-const assignment = (item: Item, preset: Preset) =>
-	`${item.pull ? "Pull request" : "Issue"} ${item.repo}#${item.number}: ${item.title}\n\n${task(item, preset)}`;
+const assignment = (item: Item, preset: Preset, chain: readonly string[]) =>
+	`${item.pull ? "Pull request" : "Issue"} ${item.repo}#${item.number}: ${item.title}\n\n${task(item, preset)}${stacked(chain, preset)}`;
 
 export type GitHubItems = {
 	/** The filters, and what went wrong. */
@@ -107,6 +116,9 @@ export function useGitHub(
 	// Held apart: who may not read GitHub with the machine's tokens still has the board.
 	const hold = useThing(BoardKind, workspace, board as BoardId, READ);
 	const snapshot = hold.kind === "ready" ? hold.held.data.sources : null;
+	const chains = new Map(
+		(hold.kind === "ready" ? (hold.held.data.stacks ?? []) : []).map((each) => [each.url, each.chain]),
+	);
 	const read = held.can.github;
 	const write = held.can.write;
 	const reading = useAction(held);
@@ -261,7 +273,7 @@ export function useGitHub(
 							const card = cardOf.get(item.url);
 							const state = card === undefined ? "none" : agentOf(card, byId);
 							return (
-								<Tile item={item} key={item.url} now={now}>
+								<Tile chain={chains.get(item.url) ?? []} item={item} key={item.url} now={now}>
 									{card === undefined ? null : (
 										<button className={styles.quickStart} onClick={() => onOpen(card.id)} type="button">
 											#{card.number} {t(`agent_${state}`)}
@@ -289,6 +301,7 @@ export function useGitHub(
 		dialog:
 			asked === undefined ? null : (
 				<Prompt
+					chain={chains.get(asked.url) ?? []}
 					item={asked}
 					key={asked.url}
 					onClose={() => setAsked(undefined)}
@@ -303,17 +316,19 @@ export function useGitHub(
 function Prompt({
 	root,
 	item,
+	chain,
 	onStart,
 	onClose,
 }: {
 	/** The board's own workspace. */
 	root: WorkspaceId;
 	item: Item;
+	chain: readonly string[];
 	onStart: (item: Item, folder: string, prompt: string, at: string | undefined) => void;
 	onClose: () => void;
 }) {
 	const t = useT();
-	const [prompt, setPrompt] = useState(() => assignment(item, firstOf(item)));
+	const [prompt, setPrompt] = useState(() => assignment(item, firstOf(item), chain));
 	const project = useProject(root);
 	const [folder, setFolder] = useState(() => `~/work/${item.repo.split("/")[1]}`);
 	const dialog = useRef<HTMLDialogElement>(null);
@@ -337,10 +352,10 @@ function Prompt({
 			<div className={styles.buttons}>
 				{presetsOf(item).map((preset) => (
 					<button
-						aria-pressed={prompt === assignment(item, preset)}
+						aria-pressed={prompt === assignment(item, preset, chain)}
 						className={styles.example}
 						key={preset}
-						onClick={() => setPrompt(assignment(item, preset))}
+						onClick={() => setPrompt(assignment(item, preset, chain))}
 						type="button"
 					>
 						{t(`preset_${preset}`)}
@@ -374,7 +389,17 @@ function Prompt({
 	);
 }
 
-function Tile({ item, now, children }: { item: Item; now: number; children: React.ReactNode }) {
+function Tile({
+	item,
+	chain,
+	now,
+	children,
+}: {
+	item: Item;
+	chain: readonly string[];
+	now: number;
+	children: React.ReactNode;
+}) {
 	const t = useT();
 	const marks = [
 		item.decision === "changes" && (["negative", "sourcesChanges"] as const),
@@ -400,6 +425,23 @@ function Tile({ item, now, children }: { item: Item; now: number; children: Reac
 			<p className={styles.cardLine}>
 				{item.repo} · {ago(Date.parse(item.updatedAt), now, t)}
 			</p>
+			{chain.length === 0 ? null : (
+				<p className={styles.quiet}>
+					{t("sourcesStack")}{" "}
+					{chain.map((url, at) => (
+						<Fragment key={url}>
+							{at === 0 ? null : " ← "}
+							{url === item.url ? (
+								<strong>#{item.number}</strong>
+							) : (
+								<a className={styles.link} href={url} rel="noreferrer" target="_blank">
+									#{url.split("/").at(-1)}
+								</a>
+							)}
+						</Fragment>
+					))}
+				</p>
+			)}
 			<div className={styles.cardFoot}>
 				{marks.map(([tone, key]) => (
 					<span className={styles.mark} data-tone={tone} key={key}>

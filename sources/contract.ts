@@ -29,6 +29,10 @@ export const Snapshot = obj({
 });
 export type Snapshot = Static<typeof Snapshot>;
 
+/** The stacked pull requests of the last answer (see `stacksOf`). */
+export const Stacks = arr(obj({ url: str(), chain: arr(str()) }));
+export type Stacks = Static<typeof Stacks>;
+
 const Said = obj({ author: str(), body: str(), url: str() });
 
 /** What a card shows of its pull request or issue: read when the card is opened, kept nowhere. */

@@ -51,6 +51,35 @@ export function shows(item: Item, filter: Filter): boolean {
 	return filter.role === "all" || item.asked;
 }
 
+/** A pull request's branches, each as `owner/name:branch`. */
+export type Branches = { readonly url: string; readonly head: string; readonly base: string };
+
+/** A pull request among the ones stacked on each other: their addresses, the bottom one first. */
+export type Stack = { readonly url: string; readonly chain: readonly string[] };
+
+/**
+ * One stands on another when its base branch is the other's head. Followed only while there is a single such neighbour,
+ * as `adi_project_manager` does: where a stack forks, each branch of it shows its own way down.
+ */
+export function stacksOf(pulls: readonly Branches[]): Stack[] {
+	const only = (found: readonly Branches[]) => (found.length === 1 ? found[0] : undefined);
+	return pulls.flatMap((pull) => {
+		const chain = [pull];
+		const grow = (next: () => Branches | undefined, add: (each: Branches) => void) => {
+			for (let each = next(); each !== undefined && !chain.includes(each); each = next()) add(each);
+		};
+		grow(
+			() => only(pulls.filter((each) => each.head === chain[0]!.base)),
+			(each) => chain.unshift(each),
+		);
+		grow(
+			() => only(pulls.filter((each) => each.base === chain.at(-1)!.head)),
+			(each) => chain.push(each),
+		);
+		return chain.length === 1 ? [] : [{ url: pull.url, chain: chain.map((each) => each.url) }];
+	});
+}
+
 export const ITEM = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/(?:pull|issues)\/(\d+)$/;
 
 /** The pull request or issue a card is about: the address its description starts with. */
