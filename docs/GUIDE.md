@@ -83,6 +83,13 @@ agents can write it):
 A token needs "Pull requests: read and write". `tokenCommand`'s output is passed to `curl` on its standard input. Pushing
 the branch uses git's own sign-in for `origin`.
 
+## Sources board
+
+A second kind of board that stores nothing: it shows your open pull requests, issues and review requests, and its
+columns say what GitHub says. Make one in a project (**Sources board**). It reads on that project's machine, from every
+owner that has an `api` in the machine's git config (see above); `kanbanestrator.api` covers all other owners. It reads
+again every five minutes while open. Only Editors may see it, as it reads with the machine's tokens.
+
 ## For agents
 
 `mitsuhiko__kanbanestrator__board`, for every session at or below a place with a board:

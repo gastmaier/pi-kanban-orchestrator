@@ -1,5 +1,5 @@
 {
 	"extends": "@earendil-works/pi-roam/tsconfig.plugin.json",
 	"compilerOptions": { "customConditions": ["source"] },
-	"include": ["*.ts", "*.tsx", "server", "shared", "viewer/*.ts", "viewer/*.mts", "web", "worker", "test"]
+	"include": ["*.ts", "*.tsx", "server", "shared", "sources", "viewer/*.ts", "viewer/*.mts", "web", "worker", "test"]
 }

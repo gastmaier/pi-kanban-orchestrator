@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+### Added
+
+- A "Sources board": your open pull requests, issues and review requests from several GitHub owners on one board,
+  with columns taken from GitHub. It stores nothing and only reads.
+
 ### Changed
 
 - Pull requests use GitHub's REST API instead of `gh`, with an API address and token for each repository owner, set in

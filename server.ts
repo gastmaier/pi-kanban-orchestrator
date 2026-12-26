@@ -7,6 +7,7 @@ import { serveEngine } from "./server/engine.ts";
 import { serveFiles } from "./server/files.ts";
 import { serveStore } from "./server/store.ts";
 import { serveViewer } from "./server/viewer-route.ts";
+import { serveSources } from "./sources/server.ts";
 
 export default defineFacet((host, self) => {
 	serveStore(host);
@@ -16,4 +17,5 @@ export default defineFacet((host, self) => {
 	serveSelections(host, [CardSessions]);
 	serveEngine(host);
 	serveViewer(host);
+	serveSources(host);
 });

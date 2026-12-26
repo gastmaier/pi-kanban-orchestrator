@@ -45,6 +45,33 @@ curl -sS --max-time 45 -K - -X "$1" -H "Accept: application/vnd.github+json" \${
 
 type Answer = { readonly message?: string; readonly errors?: readonly { readonly message?: string }[] };
 
+/** One request to `url` with what `tokenCommand` prints (`""`: no token), and what it answered. */
+export async function request(
+	run: Run,
+	cwd: string,
+	tokenCommand: string,
+	method: "GET" | "POST",
+	url: string,
+	body?: unknown,
+): Promise<{ readonly status: number; readonly data: unknown }> {
+	const sent = body === undefined ? "" : JSON.stringify(body);
+	const answer = await run(["sh", "-c", SCRIPT, "sh", method, url, sent, tokenCommand], { cwd, timeout: 60 });
+	if (answer.code !== 0) throw new GitHubProblem(answer.err.trim() || `${url} could not be reached.`);
+	const end = answer.out.lastIndexOf("\n");
+	const status = Number(answer.out.slice(end + 1));
+	try {
+		return { status, data: JSON.parse(answer.out.slice(0, end)) };
+	} catch {
+		throw new GitHubProblem(`${url} answered ${status} without JSON.`);
+	}
+}
+
+/** The words of a refusal. */
+export function refusal(data: unknown): string {
+	const { message, errors } = data as Answer;
+	return [message, ...(errors ?? []).map((each) => each.message)].filter(Boolean).join(" ");
+}
+
 /** Calls `path` below `/repos/<owner>/<name>` and answers what the API answered. */
 export async function github<T>(
 	run: Run,
@@ -57,19 +84,7 @@ export async function github<T>(
 	const api = (await setting(run, cwd, slug.owner, "api")) || API;
 	const token = await setting(run, cwd, slug.owner, "tokenCommand");
 	const url = `${api.replace(/\/+$/, "")}/repos/${slug.owner}/${slug.name}${path}`;
-	const sent = body === undefined ? "" : JSON.stringify(body);
-	const answer = await run(["sh", "-c", SCRIPT, "sh", method, url, sent, token], { cwd, timeout: 60 });
-	if (answer.code !== 0) throw new GitHubProblem(answer.err.trim() || `GitHub at ${api} could not be reached.`);
-	const end = answer.out.lastIndexOf("\n");
-	const status = Number(answer.out.slice(end + 1));
-	let read: unknown;
-	try {
-		read = JSON.parse(answer.out.slice(0, end));
-	} catch {
-		throw new GitHubProblem(`GitHub at ${api} answered ${status} without JSON.`);
-	}
-	if (status >= 200 && status < 300) return read as T;
-	const { message, errors } = read as Answer;
-	const why = [message, ...(errors ?? []).map((each) => each.message)].filter(Boolean).join(" ");
-	throw new GitHubProblem(`GitHub answered ${status} for ${slug.owner}/${slug.name}: ${why}`);
+	const { status, data } = await request(run, cwd, token, method, url, body);
+	if (status >= 200 && status < 300) return data as T;
+	throw new GitHubProblem(`GitHub answered ${status} for ${slug.owner}/${slug.name}: ${refusal(data)}`);
 }
