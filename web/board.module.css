@@ -1256,7 +1256,6 @@ textarea.title:focus {
 		grid-template-columns: minmax(0, 1fr);
 	}
 
-	.tabs button,
 	.quickStart {
 		min-block-size: 2.25rem;
 	}
