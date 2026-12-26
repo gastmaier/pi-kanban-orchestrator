@@ -15,6 +15,7 @@ export const messages = boardPlugin.messages({
 		sourcesTitle: "Sources",
 		sourcesEmpty: "Nothing here",
 		sourcesFilters: "Filters",
+		sourcesPrompt: "What the agent is told",
 		sourcesRefresh: "Refresh",
 		sourcesSource: "Source",
 		sourcesRole: "Role",

@@ -1542,7 +1542,13 @@ textarea.title:focus {
 	.todo .panel {
 		flex: 1;
 		inline-size: 100%;
+		max-inline-size: none;
 		border: none;
+	}
+
+	/* The board's own padding is the only side margin. */
+	.cards {
+		padding-inline: 0;
 	}
 
 	.row,
@@ -1564,4 +1570,25 @@ textarea.title:focus {
 	.hint {
 		display: none;
 	}
+}
+
+.prompt {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	inline-size: min(40rem, calc(100vw - 1.5rem));
+	max-block-size: calc(100dvh - 2rem);
+	padding: var(--semantic-dimension-space-padding-large);
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-surface);
+	color: var(--semantic-color-text-primary);
+}
+
+.prompt:not([open]) {
+	display: none;
+}
+
+.prompt::backdrop {
+	background: rgb(0 0 0 / 40%);
 }

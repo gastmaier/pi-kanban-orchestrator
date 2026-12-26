@@ -14,7 +14,7 @@ import {
 	useNarrowViewport,
 	useThings,
 } from "@earendil-works/pi-roam/v1/web";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { BoardApp, BoardKind, type Card } from "../contract.ts";
 import { markOf } from "../shared/cards.ts";
 import { useBoard } from "../web/board-hold.ts";
@@ -45,9 +45,9 @@ export function SourcesMake({ onState }: MakeProps<Record<string, never>>) {
 	return <p>{t("sourcesHelp")}</p>;
 }
 
-/** What a card's agent is told besides the item's address, which comes first: it is how the card is found again. */
+/** What the person is offered to tell a card's agent. The item's address goes before it: the card is found by that. */
 const assignment = (item: Item) =>
-	`${item.url}\n\n${item.pull ? "Pull request" : "Issue"}: ${item.title}\n\n` +
+	`${item.pull ? "Pull request" : "Issue"}: ${item.title}\n\n` +
 	`Work on it in a clone of ${item.repo} (look in ~/work first), in a git worktree on a branch of its own. ` +
 	(item.pull && !item.mine
 		? "Review it and report your findings here; don't post to GitHub."
@@ -71,8 +71,10 @@ export function SourcesBoard({ workspace, held }: ThingViewProps<typeof SourcesK
 	const starting = useAction(board?.held);
 	const makeIn = useMakeIn();
 	const adding = useAction(undefined);
-	/** An item whose agent starts as soon as the Board made for it is there. */
-	const [waiting, setWaiting] = useState<Item>();
+	/** The item whose prompt is being written. */
+	const [asked, setAsked] = useState<Item>();
+	/** A start that waits for the Board made for it. */
+	const [waiting, setWaiting] = useState<Start>();
 	const narrow = useNarrowViewport();
 	const [tab, setTab] = useState<Column>("needs");
 	const onBoard = (piece: string[]) =>
@@ -89,16 +91,17 @@ export function SourcesBoard({ workspace, held }: ThingViewProps<typeof SourcesK
 		const mark = markOf(card, byId);
 		return ["failed", "asking", "stalled", "review"].includes(mark) ? "needs" : "working";
 	};
-	const create = (item: Item) => {
+	const create = ({ item, prompt }: Start) => {
 		if (write === undefined) return;
 		const title = `${item.repo}#${item.number} ${item.title}`.slice(0, 200);
 		void starting.run((ctx) =>
-			write.create({ cards: [{ title, description: assignment(item), begin: "now" }] }, ctx),
+			write.create({ cards: [{ title, description: `${item.url}\n\n${prompt}`, begin: "now" }] }, ctx),
 		);
 	};
-	const start = (item: Item) => {
-		if (board !== undefined) return create(item);
-		setWaiting(item);
+	const start = (next: Start) => {
+		setAsked(undefined);
+		if (board !== undefined) return create(next);
+		setWaiting(next);
 		void adding.run((ctx) => makeIn(workspace, BoardKind, { name: "Board", input: {} }, ctx));
 	};
 	// biome-ignore lint/correctness/useExhaustiveDependencies: once the Board is there.
@@ -255,7 +258,7 @@ export function SourcesBoard({ workspace, held }: ThingViewProps<typeof SourcesK
 												<button
 													className={styles.quickStart}
 													disabled={starting.pending || adding.pending || waiting !== undefined}
-													onClick={() => start(item)}
+													onClick={() => setAsked(item)}
 													type="button"
 												>
 													{t("startShort")}
@@ -270,7 +273,47 @@ export function SourcesBoard({ workspace, held }: ThingViewProps<typeof SourcesK
 					);
 				})}
 			</div>
+			{asked === undefined ? null : (
+				<Prompt item={asked} key={asked.url} onClose={() => setAsked(undefined)} onStart={start} />
+			)}
 		</div>
+	);
+}
+
+type Start = { readonly item: Item; readonly prompt: string };
+
+/** The agent's prompt, filled in to be changed, before anything starts. */
+function Prompt({ item, onStart, onClose }: { item: Item; onStart: (start: Start) => void; onClose: () => void }) {
+	const t = useT();
+	const [prompt, setPrompt] = useState(() => assignment(item));
+	const dialog = useRef<HTMLDialogElement>(null);
+	useEffect(() => dialog.current?.showModal(), []);
+	return (
+		<dialog aria-label={t("sourcesPrompt")} className={styles.prompt} onClose={onClose} ref={dialog}>
+			<strong>
+				{item.repo}#{item.number} {item.title}
+			</strong>
+			<span className={styles.quiet}>{item.url}</span>
+			<textarea
+				aria-label={t("sourcesPrompt")}
+				className={styles.field}
+				onChange={(event) => setPrompt(event.target.value)}
+				rows={10}
+				value={prompt}
+			/>
+			<div className={styles.buttons}>
+				<Button
+					disabled={prompt.trim() === ""}
+					hierarchy="primary"
+					onClick={() => onStart({ item, prompt: prompt.trim() })}
+				>
+					{t("startShort")}
+				</Button>
+				<Button hierarchy="secondary" onClick={onClose}>
+					{t("cancel")}
+				</Button>
+			</div>
+		</dialog>
 	);
 }
 
