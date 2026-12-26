@@ -22,6 +22,7 @@ export const messages = boardPlugin.messages({
 		sourcesMore: "More than could be shown; only the latest are here.",
 		sourcesPrompt: "What the agent is told",
 		sourcesIssue: "Issue",
+		sourcesFolder: "Working directory",
 		openGitHub: "Open on GitHub",
 		itemState_open: "Open",
 		itemState_draft: "Draft",

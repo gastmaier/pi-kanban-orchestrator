@@ -27,6 +27,9 @@ import {
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import type { InputAuthor } from "@earendil-works/pi-roam/v1/harness";
+import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
+import { folderOf } from "../sources/items.ts";
+import { madeFolder } from "../sources/server.ts";
 import { makeWorkspace, RequestOutcomeOf, ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections, type MachineKeep } from "@earendil-works/pi-roam/v1/server/environments";
 import { AgentKind, SessionControl, type SessionSummary, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
@@ -425,11 +428,26 @@ class Engine {
 		return { ...at, place: { path: row.body.worktree, branch: row.body.branch, base: row.inner.base } };
 	}
 
+	/** The machine the board's place works on, for a board without a folder. */
+	async #defaultMachine(board: StoredBoard, root: Root) {
+		const { location } = await nearestDefaults(board.workspace, root);
+		if (location?.kind !== "folder") throw new GitProblem("This place works on no machine: choose a folder for it.");
+		return location.location.machine;
+	}
+
 	async #start(row: StoredCard, board: StoredBoard, store: Store, root: Root): Promise<void> {
 		const at = keyOf(row);
 		let card = row;
-		const ground = await this.#repo(board, root);
+		// A card may name the folder its agent starts in: then it works there, not in a worktree of the board's.
+		const asked = folderOf(card.inner.description);
+		const ground = asked === undefined ? await this.#repo(board, root) : undefined;
 		let folder = board.location;
+		if (asked !== undefined) {
+			const things = await root.get(Things, {});
+			const machine = folder?.machine ?? (await this.#defaultMachine(board, root));
+			const run = await runOn(things, this.#keep(), board.workspace, machine, root);
+			folder = { machine, folder: (await madeFolder(run, "/", asked)) as FolderPath };
+		}
 		if (ground !== undefined && board.location !== null) {
 			const { run, repo } = ground;
 			const base = card.inner.base || (await baseBranch(run, repo, board.config.base));

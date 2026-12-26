@@ -56,3 +56,9 @@ export const itemOf = (text: string): string | undefined => {
 	return ITEM.test(first) ? first : undefined;
 };
 
+
+/** The line of a card's description that names the folder its agent's session starts in. */
+export const FOLDER_LINE = "Working directory: ";
+
+export const folderOf = (description: string): string | undefined =>
+	description.split("\n").find((line) => line.startsWith(FOLDER_LINE))?.slice(FOLDER_LINE.length).trim() || undefined;

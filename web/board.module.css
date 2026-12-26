@@ -1660,3 +1660,11 @@ textarea.title:focus {
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
 }
+
+.folder {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}

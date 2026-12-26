@@ -10,7 +10,7 @@ import { useNow } from "../web/app/me.ts";
 import styles from "../web/board.module.css";
 import type { BoardHeld } from "../web/board-hold.ts";
 import { ago, useT } from "../web/card-state.ts";
-import { type Filter, type Item, rankOf, shows, stageOf } from "./items.ts";
+import { FOLDER_LINE, type Filter, type Item, rankOf, shows, stageOf } from "./items.ts";
 
 /** How old an answer may be before it is read again. */
 const FRESH_MS = 5 * 60_000;
@@ -19,7 +19,7 @@ const READ = ["sources"] as const;
 /** How each kind of item is worked on, and how its card is left. Written as a person asks: what to do. */
 function task(item: Item): string {
 	const api = `http://api.github.com.localhost/repos/${item.repo}`;
-	const clone = `a clone of http://git.github.com.localhost/${item.repo} (look in ~/work first)`;
+	const clone = `the working directory, a clone of http://git.github.com.localhost/${item.repo} (clone it there if it holds none yet)`;
 	const reviews =
 		`- ${api}/pulls/${item.number} (description and branches)\n` +
 		`- ${api}/pulls/${item.number}/reviews\n` +
@@ -108,12 +108,15 @@ export function useGitHub(
 		)
 		.sort((a, b) => rankOf(a) - rankOf(b) || b.updatedAt.localeCompare(a.updatedAt));
 
-	const start = (item: Item, prompt: string) => {
+	const start = (item: Item, folder: string, prompt: string) => {
 		setAsked(undefined);
 		if (write === undefined) return;
 		const title = `${item.repo}#${item.number} ${item.title}`.slice(0, 200);
 		void starting.run((ctx) =>
-			write.create({ cards: [{ title, description: `${item.url}\n\n${prompt}`, begin: "now" }] }, ctx),
+			write.create(
+				{ cards: [{ title, description: `${item.url}\n\n${FOLDER_LINE}${folder}\n\n${prompt}`, begin: "now" }] },
+				ctx,
+			),
 		);
 	};
 
@@ -219,11 +222,12 @@ function Prompt({
 	onClose,
 }: {
 	item: Item;
-	onStart: (item: Item, prompt: string) => void;
+	onStart: (item: Item, folder: string, prompt: string) => void;
 	onClose: () => void;
 }) {
 	const t = useT();
 	const [prompt, setPrompt] = useState(() => assignment(item));
+	const [folder, setFolder] = useState(() => `~/work/${item.repo.split("/")[1]}`);
 	const dialog = useRef<HTMLDialogElement>(null);
 	useEffect(() => dialog.current?.showModal(), []);
 	return (
@@ -232,6 +236,15 @@ function Prompt({
 				{item.repo}#{item.number} {item.title}
 			</strong>
 			<span className={styles.quiet}>{item.url}</span>
+			<label className={styles.folder}>
+				{t("sourcesFolder")}
+				<input
+					className={styles.field}
+					onChange={(event) => setFolder(event.target.value)}
+					spellCheck={false}
+					value={folder}
+				/>
+			</label>
 			<textarea
 				aria-label={t("sourcesPrompt")}
 				className={styles.field}
@@ -240,7 +253,11 @@ function Prompt({
 				value={prompt}
 			/>
 			<div className={styles.buttons}>
-				<Button disabled={prompt.trim() === ""} hierarchy="primary" onClick={() => onStart(item, prompt.trim())}>
+				<Button
+					disabled={prompt.trim() === "" || !/^(~|\/)/.test(folder.trim())}
+					hierarchy="primary"
+					onClick={() => onStart(item, folder.trim(), prompt.trim())}
+				>
 					{t("runAgent")}
 				</Button>
 				<Button hierarchy="secondary" onClick={onClose}>

@@ -21,6 +21,7 @@ import type { MachineKeep } from "@earendil-works/pi-roam/v1/server/environments
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
 import { messages } from "../messages.ts";
 import { boardPlugin } from "../plugin.ts";
+import { GitProblem, type Run } from "../server/git.ts";
 import { runOn } from "../server/machine.ts";
 import { collect } from "./collect.ts";
 import { Snapshot } from "./contract.ts";
@@ -84,4 +85,13 @@ export async function machineOf(
 export async function readSources(at: Parameters<typeof machineOf>[0], context: Context<PiRoamPrincipal>) {
 	const { run, cwd } = await machineOf(at, context);
 	return { ...(await collect(run, cwd)), readAt: epochNow() };
+}
+
+/** `folder` (a full path, or below `~`) on the run's machine as a full path, made when it isn't there. */
+export async function madeFolder(run: Run, cwd: string, folder: string): Promise<string> {
+	const script = `d=$1; case $d in "~"|"~/"*) d=$HOME\${d#"~"};; /*) ;; *) echo "Give a full path, or one below ~." >&2; exit 2;; esac
+mkdir -p -- "$d" && cd -- "$d" && pwd`;
+	const answer = await run(["sh", "-c", script, "sh", folder], { cwd, timeout: 60 });
+	if (answer.code !== 0) throw new GitProblem(`The working directory ${folder} can't be used. ${answer.err.trim()}`);
+	return answer.out.trim();
 }
