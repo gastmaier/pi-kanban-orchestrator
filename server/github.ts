@@ -1,15 +1,12 @@
-// GitHub's REST API for a board's pull requests, called with curl on the repository's machine: no `gh`.
+// GitHub's REST API, called with curl on the repository's machine: no `gh`.
 //
-// Each repository owner may have its own API address and token, read from the machine's global or system git config
-// (never the repository's, which agents in a worktree write):
+// Where it is, is read from the machine's global or system git config (never the repository's, which agents in a
+// worktree write):
 //
-//   [kanbanestrator]                    ; any owner
-//       api = https://api.github.com
-//       tokenCommand = cat ~/.secrets/github-token
-//   [kanbanestrator "my-organization"]  ; this owner
-//       api = http://api.github.my-organization.localhost
-//
-// Without `tokenCommand` no token is sent: a proxy at `api` adds it.
+//   [kanbanestrator]
+//       api = http://api.github.com.localhost   ; default: https://api.github.com
+//       tokenCommand = cat ~/.secrets/token     ; none: a proxy at `api` adds the token
+//       owner = my-organization                 ; whose items the board shows (see sources/collect.ts)
 
 import type { Run } from "./git.ts";
 
@@ -27,14 +24,21 @@ export function slugOf(url: string): Slug | undefined {
 	return match === null ? undefined : { owner: match[1]!, name: match[2]! };
 }
 
-async function setting(run: Run, cwd: string, owner: string, key: string): Promise<string> {
-	for (const name of [`kanbanestrator.${owner}.${key}`, `kanbanestrator.${key}`]) {
-		for (const scope of ["--global", "--system"]) {
-			const answer = await run(["git", "config", scope, "--includes", "--get", name], { cwd, timeout: 60 });
-			if (answer.code === 0) return answer.out.trim();
-		}
+/** Every value of `kanbanestrator.<key>`: the global config's, else the system's. */
+export async function settings(run: Run, cwd: string, key: string): Promise<string[]> {
+	for (const scope of ["--global", "--system"]) {
+		const command = ["git", "config", scope, "--includes", "--get-all", `kanbanestrator.${key}`];
+		const answer = await run(command, { cwd, timeout: 60 });
+		if (answer.code === 0) return answer.out.split("\n").map((line) => line.trim()).filter(Boolean);
 	}
-	return "";
+	return [];
+}
+
+/** The API's address and the command that prints its token (`""`: none). */
+export async function endpoint(run: Run, cwd: string): Promise<{ api: string; tokenCommand: string }> {
+	const api = (await settings(run, cwd, "api")).at(-1) ?? API;
+	const tokenCommand = (await settings(run, cwd, "tokenCommand")).at(-1) ?? "";
+	return { api: api.replace(/\/+$/, ""), tokenCommand };
 }
 
 // The token goes to curl on its standard input, so it is in no command line. `printf` is the shell's own.
@@ -81,10 +85,9 @@ export async function github<T>(
 	path: string,
 	body?: unknown,
 ): Promise<T> {
-	const api = (await setting(run, cwd, slug.owner, "api")) || API;
-	const token = await setting(run, cwd, slug.owner, "tokenCommand");
-	const url = `${api.replace(/\/+$/, "")}/repos/${slug.owner}/${slug.name}${path}`;
-	const { status, data } = await request(run, cwd, token, method, url, body);
+	const { api, tokenCommand } = await endpoint(run, cwd);
+	const url = `${api}/repos/${slug.owner}/${slug.name}${path}`;
+	const { status, data } = await request(run, cwd, tokenCommand, method, url, body);
 	if (status >= 200 && status < 300) return data as T;
 	throw new GitHubProblem(`GitHub answered ${status} for ${slug.owner}/${slug.name}: ${refusal(data)}`);
 }

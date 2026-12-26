@@ -1,13 +1,14 @@
 // Reads the items of every source from GitHub, on the board's machine. Nothing is kept.
 //
-// The sources are the API addresses in the machine's global or system git config (see server/github.ts):
-// `kanbanestrator.<owner>.api` is that owner; `kanbanestrator.api` covers every other owner.
+// The sources are the `kanbanestrator.owner` values of the machine's git config (see server/github.ts); `*` stands for
+// every owner not named. None: the board shows nothing of GitHub.
 
 import type { Run } from "../server/git.ts";
-import { GitHubProblem, refusal, request } from "../server/github.ts";
+import { endpoint, GitHubProblem, refusal, request, settings } from "../server/github.ts";
 import type { Item } from "./items.ts";
 
-export type Source = { readonly owner: string; readonly api: string; readonly tokenCommand: string };
+/** `owner` `""`: every owner without a source of their own. */
+export type Source = { readonly owner: string; readonly url: string; readonly tokenCommand: string };
 
 /** What one source answered: `error` in words when it failed, `more` when it has more than was read. */
 export type SourceState = { readonly owner: string; readonly error: string; readonly more: boolean };
@@ -15,38 +16,15 @@ export type SourceState = { readonly owner: string; readonly error: string; read
 const PAGE = 50;
 const PAGES = 3;
 
-async function config(run: Run, cwd: string): Promise<Map<string, string>> {
-	const found = new Map<string, string>();
-	// Global settings win over the system's, as with git.
-	for (const scope of ["--system", "--global"]) {
-		const answer = await run(
-			["git", "config", scope, "--includes", "--get-regexp", "^kanbanestrator\\..*(api|tokencommand)$"],
-			{ cwd, timeout: 60 },
-		);
-		if (answer.code !== 0) continue;
-		for (const line of answer.out.split("\n")) {
-			const space = line.indexOf(" ");
-			if (space > 0) found.set(line.slice(0, space), line.slice(space + 1).trim());
-		}
-	}
-	return found;
-}
-
 export async function sources(run: Run, cwd: string): Promise<Source[]> {
-	const set = await config(run, cwd);
-	// git lowercases the section and the key, and keeps the owner as written.
-	const anyApi = set.get("kanbanestrator.api");
-	const anyToken = set.get("kanbanestrator.tokencommand") ?? "";
-	const owned: Source[] = [];
-	for (const [name, value] of set) {
-		const owner = /^kanbanestrator\.(.+)\.api$/.exec(name)?.[1];
-		if (owner !== undefined)
-			owned.push({ owner, api: value, tokenCommand: set.get(`kanbanestrator.${owner}.tokencommand`) ?? anyToken });
-	}
-	// Nothing set: no sources, and the board shows none.
-	if (anyApi !== undefined || anyToken !== "")
-		owned.unshift({ owner: "", api: anyApi ?? "https://api.github.com", tokenCommand: anyToken });
-	return owned;
+	const owners = await settings(run, cwd, "owner");
+	const { api, tokenCommand } = await endpoint(run, cwd);
+	// A search names no owner in its path: a proxy takes it in front, to pick the token. GitHub itself takes none.
+	return owners.map((name) => {
+		const owner = name === "*" ? "" : name;
+		const front = owner === "" || api === "https://api.github.com" ? "" : `/${owner}`;
+		return { owner, url: `${api}${front}/graphql`, tokenCommand };
+	});
 }
 
 type Node = {
@@ -70,8 +48,7 @@ const QUERY = `query($query: String!, $cursor: String) {
 }`;
 
 async function graphql<T>(run: Run, cwd: string, source: Source, query: string, variables: object): Promise<T> {
-	const url = `${source.api.replace(/\/+$/, "")}/graphql`;
-	const { status, data } = await request(run, cwd, source.tokenCommand, "POST", url, { query, variables });
+	const { status, data } = await request(run, cwd, source.tokenCommand, "POST", source.url, { query, variables });
 	const answer = data as { data?: T; errors?: readonly { message?: string }[] };
 	if (status !== 200 || answer.data === undefined || (answer.errors?.length ?? 0) > 0)
 		throw new GitHubProblem(`GitHub answered ${status}: ${refusal(data)}`);

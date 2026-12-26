@@ -40,7 +40,7 @@ describe("sources", () => {
 		assert.equal(shows({ ...item, mine: false, asked: true }, { source: undefined, role: "me" }), false);
 	});
 
-	it("reads every owner with its own token, leaves them out of the rest, and survives one failing", async () => {
+	it("reads every owner behind its own path, leaves them out of the rest, and survives one failing", async () => {
 		const queries: string[] = [];
 		const api = createServer((request, response) => {
 			let body = "";
@@ -49,9 +49,9 @@ describe("sources", () => {
 			});
 			request.on("end", () => {
 				const { query, variables } = JSON.parse(body) as { query: string; variables: { query?: string } };
-				if (request.url === "/broken/graphql")
+				if (request.url === "/gone/graphql")
 					return response.writeHead(401).end('{"message":"Bad credentials"}');
-				const who = request.headers.authorization === "Bearer secret" ? "work" : "home";
+				const who = request.url === "/Acme/graphql" ? "work" : "home";
 				if (query.includes("viewer")) return response.end(`{"data":{"viewer":{"login":"${who}"}}}`);
 				queries.push(`${who}: ${variables.query}`);
 				const asked = variables.query?.includes("review-requested") === true;
@@ -74,10 +74,7 @@ describe("sources", () => {
 		const at = `http://127.0.0.1:${(api.address() as { port: number }).port}`;
 		const root = await mkdtemp(join(tmpdir(), "kanbanestrator-sources-"));
 		const file = join(root, "gitconfig");
-		await writeFile(
-			file,
-			`[kanbanestrator]\n\tapi = ${at}\n[kanbanestrator "Acme"]\n\tapi = ${at}\n\ttokenCommand = echo secret\n[kanbanestrator "gone"]\n\tapi = ${at}/broken\n`,
-		);
+		await writeFile(file, `[kanbanestrator]\n\tapi = ${at}\n\towner = *\n\towner = Acme\n\towner = gone\n`);
 		const run: Run = (command, { cwd }) =>
 			new Promise((resolve) => {
 				const [name, ...args] = command as string[];

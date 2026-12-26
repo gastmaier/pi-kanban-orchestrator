@@ -67,26 +67,26 @@ Where worktrees go: `.worktrees` in the project by default, kept out of `git sta
 With worktrees inside the project, agents get the project's AGENTS.md and the worktree's. They are told the worktree's
 counts. A folder outside the project (`../name`) avoids it.
 
-## Pull requests and tokens
+## GitHub's address and tokens
 
-Pull requests use GitHub's REST API with `curl` on the board's machine; `gh` isn't needed. Each repository owner may
-have its own API address and token, in the machine's global or system git config (the repository's own is ignored, as
-agents can write it):
+Pull requests and the board's GitHub items use GitHub's API with `curl` on the board's machine; `gh` isn't needed. The
+machine's global or system git config says where it is (the repository's own is ignored, as agents can write it):
 
 ```ini
-[kanbanestrator]                   ; any owner; the default api is https://api.github.com
-	tokenCommand = cat ~/.secrets/github-token
-[kanbanestrator "my-organization"] ; this owner, here through a proxy that adds the token
-	api = http://api.github.my-organization.localhost
+[kanbanestrator]
+	api = http://api.github.com.localhost   ; default: https://api.github.com
+	tokenCommand = cat ~/.secrets/token     ; leave out when a proxy at `api` adds the token
+	owner = my-organization                 ; whose items boards show, one line each
+	owner = *                               ; every other owner
 ```
 
-A token needs "Pull requests: read and write". `tokenCommand`'s output is passed to `curl` on its standard input. Pushing
-the branch uses git's own sign-in for `origin`.
+A proxy with a token per owner picks it from the path: `/repos/<owner>/…`, and for searches `/<owner>/graphql`. Pushing
+a branch uses git's own sign-in for `origin`.
 
 ## GitHub on the board
 
-Below its cards, a board shows your open pull requests, issues and review requests from every owner that has an `api` in
-the machine's git config (see above); `kanbanestrator.api` covers all other owners. Issues are in Backlog, drafts and
+Below its cards, a board shows your open pull requests, issues and review requests from every `owner` in the machine's
+git config (see above). Issues are in Backlog, drafts and
 pull requests with changes requested in Working, the rest in Review. Nothing of them is stored but the last answer, read
 again every five minutes while open. Only Editors see them, as they are read with the machine's tokens.
 

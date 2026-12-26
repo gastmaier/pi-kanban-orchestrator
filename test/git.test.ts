@@ -191,7 +191,7 @@ describe("landing", () => {
 });
 
 describe("pull requests", () => {
-	it("are opened and read through each owner's API, with its token", async () => {
+	it("are opened and read through the API, with its token", async () => {
 		const seen: string[] = [];
 		const made = { number: 7, html_url: "https://github.com/acme/widget/pull/7", state: "open", merge_commit_sha: null };
 		let merged = false;
@@ -208,11 +208,10 @@ describe("pull requests", () => {
 		ENV.GIT_CONFIG_GLOBAL = config;
 		try {
 			await sh(root, "mkdir acme && git init -q --bare -b main acme/widget.git");
-			await sh(root, `git config -f ${config} kanbanestrator.api http://127.0.0.1:1`);
-			await sh(root, `git config -f ${config} kanbanestrator.acme.api http://127.0.0.1:${port}`);
-			await sh(root, `git config -f ${config} kanbanestrator.acme.tokenCommand "echo secret"`);
+			await sh(root, `git config -f ${config} kanbanestrator.api http://127.0.0.1:${port}`);
+			await sh(root, `git config -f ${config} kanbanestrator.tokenCommand "echo secret"`);
 			// The repository's own settings don't count: agents can write them.
-			await sh(top, "git config kanbanestrator.acme.api http://127.0.0.1:1");
+			await sh(top, "git config kanbanestrator.api http://127.0.0.1:1");
 			await sh(top, `git remote add origin ${root}/acme/widget.git && git push -q origin main`);
 			const place = { path: worktreePath(repo, "", "x"), branch: "card/x", base: "main" };
 			await makeWorktree(run, repo, place, true);
