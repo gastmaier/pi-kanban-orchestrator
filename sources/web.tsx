@@ -26,11 +26,10 @@ function task(item: Item): string {
 
 /** What the person is offered to tell a card's agent. The item's address goes before it: the card is found by that. */
 const assignment = (item: Item) => {
-	const [owner = ""] = item.repo.split("/");
+	const api = `http://api.github.com.localhost/repos/${item.repo}/${item.pull ? "pulls" : "issues"}/${item.number}`;
 	return (
 		`${item.pull ? "Pull request" : "Issue"} ${item.repo}#${item.number}: ${item.title}\n\n${task(item)}\n\n` +
-		`Read it with curl from the REST API at \`git config kanbanestrator.${owner}.api\` (else \`git config kanbanestrator.api\`); ` +
-		"no token is needed.\n\n" +
+		`Read it with \`curl ${api}\`; no token is needed.\n\n` +
 		"End by closing the card: `finish` with your report as the summary, or `ready` if you committed in the card's worktree. " +
 		"If something stops you or a decision is mine, ask. Push or open a pull request only when asked."
 	);
