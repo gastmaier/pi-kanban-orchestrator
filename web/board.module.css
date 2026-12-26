@@ -847,16 +847,8 @@
 	padding: 0 0.5rem 0.375rem 0.375rem;
 }
 
-.capture {
-	flex: none;
-	inline-size: 100%;
-	max-inline-size: 46rem;
-}
 
 /* Until it is used, one calm line. */
-.capture:not([data-used], :focus-within) .hint {
-	visibility: hidden;
-}
 
 .hint {
 	flex: 1;

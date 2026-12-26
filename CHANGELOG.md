@@ -12,6 +12,7 @@
 
 ### Changed
 
+- The new-card field at the top of a board is gone.
 - The agent's tools are `kanban__…` (was `mitsuhiko__kanbanestrator__board__…`).
 - Pull requests use GitHub's REST API instead of `gh`, with the API's address set in the machine's git config.
 

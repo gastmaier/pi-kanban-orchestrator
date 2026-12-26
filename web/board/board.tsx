@@ -20,10 +20,9 @@ import styles from "../board.module.css";
 import type { BoardHeld } from "../board-hold.ts";
 import { byIdOf, CardMenu, isFull, mayMove, type Run } from "../card/actions.tsx";
 import { ChangeLink } from "../card/change-link.tsx";
-import { shownOf, titled } from "../card-state.ts";
-import { Composer, useDraft } from "../parts/composer.tsx";
+import { shownOf } from "../card-state.ts";
 import { Picture } from "../parts/pictures.tsx";
-import { Runs, useTell } from "./orchestrator.tsx";
+import { Runs } from "./orchestrator.tsx";
 
 export type BoardProps = {
 	readonly held: BoardHeld;
@@ -136,11 +135,6 @@ export function BoardScreen({
 	const onKey = (event: KeyboardEvent<HTMLElement>) => {
 		if (event.target instanceof HTMLElement && event.target.closest("textarea, input, [role=menu]") !== null) return;
 		if (event.metaKey || event.ctrlKey || event.altKey) return;
-		if (event.key === "c") {
-			event.preventDefault();
-			root.current?.querySelector<HTMLElement>("[data-capture] textarea")?.focus();
-			return;
-		}
 		const now = (event.target as HTMLElement).closest<HTMLElement>("[data-card]");
 		if (now === null) return;
 		const columns = [...(root.current?.querySelectorAll<HTMLElement>("[data-column]") ?? [])].map((column) => [
@@ -191,9 +185,6 @@ export function BoardScreen({
 					{t("orchestrator")}
 				</button>
 			</header>
-			{held.can.write === undefined ? null : (
-				<Capture board={board} held={held} onTold={() => onOrchestrator(true)} />
-			)}
 			<Runs held={held} />
 			{github.bar}
 			{github.dialog}
@@ -305,7 +296,7 @@ export function BoardScreen({
 									{items}
 									{mine.length === 0 && items.length === 0 && !target ? (
 										<p className={styles.empty}>
-											{t(stored.length === 0 && status.stage === "backlog" ? "emptyBoard" : "emptyColumn")}
+											{t("emptyColumn")}
 										</p>
 									) : null}
 								</div>
@@ -444,81 +435,6 @@ function beforeAt(column: HTMLElement, y: number, dragged: CardId | undefined): 
 		if (y < box.top + box.height / 2) return element.dataset.card ?? "";
 	}
 	return "";
-}
-
-/** One field: the first line is the title. Enter adds a card, with Cmd or Ctrl it starts too. */
-export function Capture({ held, board, onTold }: { held: BoardHeld; board: ThingId; onTold: () => void }) {
-	const { t } = useMessages(messages);
-	const draft = useDraft(held, `${board}:new`);
-	const action = useAction(held);
-	const [mine, setMine] = useState(false);
-	const tell = useTell(held, draft, onTold);
-	const write = held.can.write;
-	const submit = ({ alt }: { alt: boolean }) => {
-		if (write === undefined || draft.uploading) return;
-		const { title, description } = titled(draft.text);
-		// A picture alone is a card too: it can say more than a title.
-		const named = title === "" ? (draft.files[0]?.name ?? "") : title;
-		if (named === "") return;
-		const files = draft.files.map((file) => file.id);
-		void action
-			.run((ctx) =>
-				write.create(
-					{ cards: [{ title: named.slice(0, 200), description, files, begin: alt ? "now" : "backlog", mine }] },
-					ctx,
-				),
-			)
-			.then((result) => {
-				if (result.kind === "done") draft.clear();
-			});
-	};
-	return (
-		<div className={styles.capture} data-capture="" data-used={draft.empty ? undefined : ""}>
-			<Composer
-				draft={draft}
-				error={action.error ?? tell.error}
-				held={held}
-				label={t("capture")}
-				onSubmit={submit}
-				placeholder={t("capture")}
-			>
-				<span className={styles.hint}>{t("captureHint")}</span>
-				{draft.empty ? null : (
-					<>
-						<label className={styles.check}>
-							<input checked={mine} onChange={(event) => setMine(event.target.checked)} type="checkbox" />
-							{t("mineToo")}
-						</label>
-						<Button
-							disabled={draft.uploading || action.pending}
-							hierarchy="secondary"
-							onClick={() => submit({ alt: false })}
-						>
-							{t("addCard")}
-						</Button>
-						{mine ? null : (
-							<Button
-								disabled={draft.uploading || action.pending}
-								hierarchy="primary"
-								onClick={() => submit({ alt: true })}
-							>
-								{t("addAndStart")}
-							</Button>
-						)}
-						<Button
-							data-ask-orchestrator=""
-							disabled={draft.uploading || tell.pending}
-							hierarchy="tertiary"
-							iconStart={<SmartToyIcon />}
-							onClick={tell.send}
-						>
-							{t("askOrchestrator")}
-						</Button>
-					</>
-				)}
-			</Composer>
-		</div>
-	);
 }
 
 const Tile = memo(function Tile({

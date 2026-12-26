@@ -10,14 +10,12 @@ worktree of its own. Landing the card merges the work and removes the worktree.
 1. Open **Kanbanestrator** (Home's tile, or Switch app).
 2. Press **Add a board** and pick a project, or **New project…** to make one for a folder with a git repository. The board
    works on the project's folder.
-3. Write what should be done and press Enter. The first line is the title. Paste screenshots into the same field.
-   ⌘ Enter starts the card right away.
+3. Press **Run agent** on an item, or ask the orchestrator to make cards.
 4. **To do** collects what needs you: questions, reviews, stuck cards and your own cards. **Land** merges a card into the
    base branch. **Request changes** sends it back to its agent.
 
 **Orchestrator**, at the top right of a board, is one agent for the whole board, in one session that goes on. Tell it what
-you want ("work through the backlog and tell me what came of it"), or write into the new-card field and press **Ask the
-orchestrator**. It makes cards and works through them in **runs**: the board starts the cards, a few at once, and tells it
+you want ("work through the backlog and tell me what came of it"), . It makes cards and works through them in **runs**: the board starts the cards, a few at once, and tells it
 when one is offered, asks, gets stuck or is done. It may send work back (three times, then a person looks), answer agents'
 questions, and land cards where the board lets agents land. What it goes by is yours to write: the pencil opens its
 instructions, like an AGENTS.md that agents can't change.
@@ -34,7 +32,7 @@ The sidebar shows under each board what its agents are doing right now. **Other 
 
 Drag the line beside the sidebar, the file list or an open card to resize it; double-click it to reset.
 
-`c` jumps to the new-card field, the arrow keys move between cards, Enter opens one, Escape closes it.
+The arrow keys move between cards, Enter opens one, Escape closes it.
 
 ## How cards move
 
