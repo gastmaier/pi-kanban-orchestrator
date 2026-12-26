@@ -11,21 +11,14 @@ import {
 	SessionRequestWrites,
 	str,
 	until,
-	type WorkspaceId,
-	WorkspaceId as WorkspaceIdSchema,
 } from "@earendil-works/pi-roam/v1";
 import { chord, type ExecutionEnv, raiseAsAgents } from "@earendil-works/pi-roam/v1/worker";
 import {
 	answered,
 	defineTool,
-	MAKER_NOTE,
-	makeAsAgents,
-	type SessionObjects,
-	WORKSPACE_FROM,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import {
 	BoardId,
-	BoardKind,
 	Card,
 	CardChange,
 	CardDetail,
@@ -51,33 +44,6 @@ import {
 	work,
 	write,
 } from "./access.ts";
-
-export function make(here: SessionObjects["here"]) {
-	return defineTool({
-		name: "make",
-		description: `Makes the board of a place (${WORKSPACE_FROM}; one per place), for the repository in \`folder\` (a full path; left out: cards get sessions but no worktrees). Answers \`{ board }\`. ${MAKER_NOTE}`,
-		parameters: obj({
-			workspace: opt(WorkspaceIdSchema),
-			name: str({ min: 1, max: 200 }),
-			location: opt(obj({ machine: str({ min: 1 }), folder: str({ min: 1 }) })),
-		}),
-		structuredOutputSchema: obj({ board: BoardId }),
-		execute: async ({ workspace, name, location }, _api, context) =>
-			answered({
-				board: await chord(
-					(ctx) =>
-						makeAsAgents(
-							here,
-							workspace as WorkspaceId | undefined,
-							BoardKind,
-							{ name, input: location === undefined ? {} : { location: location as never } },
-							ctx,
-						),
-					context,
-				),
-			}),
-	});
-}
 
 export function cards() {
 	return defineTool({

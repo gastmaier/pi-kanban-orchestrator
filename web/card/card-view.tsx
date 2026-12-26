@@ -5,7 +5,7 @@ import { type SessionId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { useLinks, useThings, useWorkspace, ViewColumn2Icon } from "@earendil-works/pi-roam/v1/web";
 import { type SessionPart, sidePart, useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useEffect } from "react";
-import { BoardApp, BoardKind, type CardId } from "../../contract.ts";
+import { BoardKind, type CardId } from "../../contract.ts";
 import { messages } from "../../messages.ts";
 import { boardPlugin } from "../../plugin.ts";
 import { boardWeb } from "../../web-plugin.ts";
@@ -40,7 +40,7 @@ function CardView({ session }: { session: SessionId }) {
 	if (found === undefined) return <p className={styles.empty}>{t("noCardHere")}</p>;
 	const { workspace, board } = found;
 	const open = (card: CardId) =>
-		links.open({ kind: "thing", workspace, thing: board }, { kind: "app", app: BoardApp, piece: ["~card", card] });
+		links.open({ kind: "thing", workspace, thing: board }, { kind: "piece", piece: ["~card", card] });
 	return (
 		<div className={styles.cardView}>
 			<div className={styles.details}>

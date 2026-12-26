@@ -1,24 +1,14 @@
 /* The app, the board and the open card. Elanor's tokens only, so light and dark and the rest of Pi agree with it.
  * What needs someone is the only thing in colour; everything else stays quiet. */
 
-.app {
+/* What every part of the plugin draws its lines with, wherever it is shown. */
+.split,
+.settingsPage,
+.settings,
+.cardView,
+.panel,
+.prompt {
 	--line: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
-
-	position: relative;
-	display: flex;
-	flex: 1;
-	min-block-size: 0;
-	min-inline-size: 0;
-}
-
-/* What fills the screen fills this: the sidebar stays. */
-.main {
-	position: relative;
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	min-block-size: 0;
-	min-inline-size: 0;
 }
 
 .grow {
@@ -79,42 +69,17 @@
 .iconButton:focus-visible,
 .textButton:focus-visible,
 .card:focus-visible,
-.railRow:focus-visible,
-.runningRow:focus-visible,
 .lead:focus-visible,
 .example:focus-visible,
 .columnAct:focus-visible,
-.todoRow:focus-visible,
-.liveCard:focus-visible,
 .picture:focus-visible {
 	outline: var(--semantic-dimension-border-width-focus-ring) solid var(--semantic-color-focus-ring);
 	outline-offset: 1px;
 }
 
 /* A refused board, over whatever shows. */
-.appError {
-	position: absolute;
-	inset-block-start: 0.5rem;
-	inset-inline: 1rem;
-	z-index: 6;
-	padding: 0.5rem 0.75rem;
-	border-radius: var(--semantic-dimension-radius-medium);
-	background: var(--semantic-color-background-surface);
-}
 
 /* ---------- sidebar ---------- */
-
-.rail {
-	display: flex;
-	flex: none;
-	flex-direction: column;
-	gap: 1px;
-	inline-size: var(--rail, 15rem);
-	max-inline-size: 45%;
-	padding: var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-space-padding-small);
-	overflow-y: auto;
-	border-inline-end: var(--line);
-}
 
 /* No width of its own: it lies over the line between two columns, wider to the pointer than to the eye. */
 .resizer {
@@ -158,104 +123,7 @@
 	outline: none;
 }
 
-.railRow {
-	display: flex;
-	align-items: center;
-	gap: var(--semantic-dimension-space-gap-small);
-	min-block-size: 2rem;
-	padding-inline: var(--semantic-dimension-space-padding-small);
-	border: none;
-	border-radius: var(--semantic-dimension-radius-small);
-	background: none;
-	color: var(--semantic-color-text-primary);
-	font: var(--semantic-typography-ui-primary);
-	text-align: start;
-	text-decoration: none;
-	white-space: nowrap;
-	cursor: pointer;
-}
-
-.railRow svg {
-	flex: none;
-	color: var(--semantic-color-icon-secondary);
-}
-
-.railRow[data-nested] {
-	padding-inline-start: var(--semantic-dimension-space-padding-large);
-	color: var(--semantic-color-text-secondary);
-}
-
-.railRow:hover {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
-}
-
-.railRow[aria-current] {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
-	font-weight: var(--semantic-font-weight-ui-selected);
-}
-
-.railHead {
-	margin: var(--semantic-dimension-space-padding-large) 0 var(--semantic-dimension-space-padding-xx-small);
-	padding-inline: var(--semantic-dimension-space-padding-small);
-	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-secondary);
-}
-
-.railRow[data-quiet] {
-	flex: none;
-	color: var(--semantic-color-text-secondary);
-}
-
 /* A card at work under its board: what it is, and what it is doing. */
-.runningRow {
-	display: grid;
-	grid-template-columns: 0.75rem minmax(0, 1fr) auto;
-	gap: 0 0.5rem;
-	align-items: center;
-	padding: 0.25rem var(--semantic-dimension-space-padding-small) 0.25rem 1rem;
-	border-radius: var(--semantic-dimension-radius-small);
-	color: var(--semantic-color-text-primary);
-	font: var(--semantic-typography-ui-secondary);
-	text-decoration: none;
-}
-
-.runningRow:hover,
-.runningRow[aria-current] {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
-}
-
-.runningTitle,
-.runningLine {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.runningLine {
-	grid-column: 2 / -1;
-}
-
-.runningLine,
-.runningTime,
-.queuedLine {
-	color: var(--semantic-color-text-secondary);
-}
-
-.queuedLine {
-	margin: 0;
-	padding: 0.125rem 0 0.375rem 2.25rem;
-	font: var(--semantic-typography-ui-secondary);
-}
-
-.liveDot {
-	flex: none;
-	justify-self: center;
-	inline-size: 0.5rem;
-	block-size: 0.5rem;
-	border-radius: 50%;
-	background: var(--semantic-color-icon-positive);
-	animation: breathe 2s ease-in-out infinite;
-}
 
 .count {
 	flex: none;
@@ -270,28 +138,6 @@
 .count {
 	background: var(--semantic-color-background-fill-secondary-information);
 	color: var(--semantic-color-text-primary);
-}
-
-.drawer {
-	position: absolute;
-	inset: 0;
-	z-index: 5;
-	display: flex;
-}
-
-.drawer .rail {
-	inline-size: min(20rem, 85vw);
-	background: var(--semantic-color-background-canvas);
-}
-
-.drawer .railRow {
-	min-block-size: 2.75rem;
-}
-
-.scrim {
-	flex: 1;
-	border: none;
-	background: rgb(0 0 0 / 0.35);
 }
 
 /* ---------- board ---------- */
@@ -322,8 +168,6 @@
 }
 
 .boardHead h1,
-.todoList h1,
-.overview h1,
 .nothing h1 {
 	margin: 0;
 	font: var(--semantic-typography-heading-app-5);
@@ -638,7 +482,6 @@
 
 @media (prefers-reduced-motion: reduce) {
 	.spinner,
-	.liveDot,
 	.mark[data-tone="positive"]::before {
 		animation: none;
 	}
@@ -851,14 +694,7 @@
 	padding: 0 0.5rem 0.375rem 0.375rem;
 }
 
-
 /* Until it is used, one calm line. */
-
-.hint {
-	flex: 1;
-	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-secondary);
-}
 
 .check {
 	display: inline-flex;
@@ -1302,74 +1138,6 @@ textarea.title:focus {
 
 /* ---------- to do and overview ---------- */
 
-.todo {
-	display: flex;
-	flex: 1;
-	min-block-size: 0;
-	min-inline-size: 0;
-}
-
-.todoList {
-	display: flex;
-	flex: 1 1 20rem;
-	flex-direction: column;
-	gap: 1rem;
-	min-inline-size: 0;
-	max-inline-size: 40rem;
-	padding: var(--semantic-dimension-space-padding-large);
-	overflow-y: auto;
-}
-
-.todo .panel {
-	flex: 2 1 34rem;
-	inline-size: auto;
-}
-
-.todoList ol {
-	display: flex;
-	flex-direction: column;
-	gap: 0.25rem;
-	margin: 0 -0.75rem;
-	padding: 0;
-	list-style: none;
-}
-
-.todoRow {
-	display: flex;
-	flex-direction: column;
-	gap: 0.25rem;
-	inline-size: 100%;
-	padding: 0.625rem 0.75rem;
-	border: none;
-	border-radius: var(--semantic-dimension-radius-medium);
-	background: none;
-	color: var(--semantic-color-text-primary);
-	font: var(--semantic-typography-ui-primary);
-	text-align: start;
-	text-decoration: none;
-	cursor: pointer;
-}
-
-.todoRow b,
-.liveCard b {
-	font-weight: var(--semantic-font-weight-ui-selected);
-	overflow-wrap: anywhere;
-}
-
-.todoRow:hover {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
-}
-
-.todoRow[aria-current] {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
-}
-
-.todoHead {
-	display: flex;
-	align-items: center;
-	gap: 0.5rem;
-}
-
 .nothing {
 	display: flex;
 	flex: 1;
@@ -1389,71 +1157,6 @@ textarea.title:focus {
 
 .nothing p {
 	max-inline-size: 28rem;
-}
-
-.overview {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	gap: 1.5rem;
-	min-inline-size: 0;
-	padding: var(--semantic-dimension-space-padding-large);
-	overflow-y: auto;
-}
-
-.overview section {
-	display: flex;
-	flex-direction: column;
-	gap: 0.625rem;
-	padding-block-end: 1.5rem;
-	border-block-end: var(--line);
-}
-
-.overview section header {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	gap: 1rem;
-}
-
-.overview h2 {
-	margin: 0;
-	font: var(--semantic-typography-heading-app-6);
-}
-
-.overview h2 a {
-	color: inherit;
-	text-decoration: none;
-}
-
-.overview h2 a:hover {
-	text-decoration: underline;
-}
-
-.liveCards {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-	gap: 0.625rem;
-}
-
-.liveCards:empty {
-	display: none;
-}
-
-.liveCard {
-	display: flex;
-	flex-direction: column;
-	gap: 0.25rem;
-	padding: 0.625rem 0.75rem;
-	border: var(--line);
-	border-radius: var(--semantic-dimension-radius-medium);
-	background: var(--semantic-color-background-surface);
-	color: var(--semantic-color-text-primary);
-	text-decoration: none;
-}
-
-.liveCard:hover {
-	border-color: var(--semantic-color-border-primary);
 }
 
 /* ---------- settings ---------- */
@@ -1498,26 +1201,6 @@ textarea.title:focus {
 	font: var(--semantic-typography-heading-app-6);
 }
 
-.stage {
-	display: grid;
-	grid-template-columns: 8rem minmax(0, 1fr);
-	gap: 0.5rem;
-	align-items: baseline;
-}
-
-.stage > div {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 0.5rem;
-}
-
-.columnName {
-	display: inline-flex;
-	align-items: center;
-	inline-size: 11rem;
-}
-
 /* The board is what scrolls, as one: its columns are as long as their cards, under names that stay in sight. */
 .board {
 	min-block-size: 0;
@@ -1547,8 +1230,6 @@ textarea.title:focus {
 
 @media (max-width: 48rem) {
 	.board,
-	.todoList,
-	.overview,
 	.settingsPage {
 		padding: 0.75rem;
 	}
@@ -1565,8 +1246,7 @@ textarea.title:focus {
 		grid-auto-columns: 100%;
 	}
 
-	.panel,
-	.todo .panel {
+	.panel {
 		flex: 1;
 		inline-size: 100%;
 		max-inline-size: none;
@@ -1578,8 +1258,7 @@ textarea.title:focus {
 		padding-inline: 0;
 	}
 
-	.row,
-	.stage {
+	.row {
 		grid-template-columns: minmax(0, 1fr);
 	}
 
@@ -1594,9 +1273,6 @@ textarea.title:focus {
 		font-size: 16px;
 	}
 
-	.hint {
-		display: none;
-	}
 }
 
 .prompt {

@@ -1,10 +1,9 @@
-// A board's settings: its folder, how cards land, what runs around that, and its columns. Each change is written as it is
+// A board's settings: its instructions, its folder and how many agents work at once. Each change is written as it is
 // made; a text once its field is left. Also the form that makes a board.
 
-import { uuidv7, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { Location } from "@earendil-works/pi-roam/v1/harness";
 import {
-	CloseSmallIcon,
 	ErrorLine,
 	type MakeProps,
 	RowList,
@@ -14,7 +13,7 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { LocationPicker } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type ReactNode, useId, useState } from "react";
-import { ABANDONED, AT_ONCE_MAX, type BoardInput, type Config, STAGES, type Status } from "../../contract.ts";
+import { AT_ONCE_MAX, type BoardInput, type Config } from "../../contract.ts";
 import { messages } from "../../messages.ts";
 import styles from "../board.module.css";
 import type { BoardHeld } from "../board-hold.ts";
@@ -49,14 +48,11 @@ export function BoardMake({ workspace, onState, blocked }: MakeProps<BoardInput>
 export function BoardSettings({ workspace, held }: { workspace: WorkspaceId; held: BoardHeld }) {
 	const t = useT();
 	const action = useAction(held);
-	const { config, location, statuses } = held.data.info;
+	const { config, location } = held.data.info;
 	const edit = held.can.settings;
 	const off = edit === undefined;
 	const set = (change: Partial<Config>) => {
 		if (edit !== undefined) void action.overlap((ctx) => edit.configure({ config: { ...config, ...change } }, ctx));
-	};
-	const setStatuses = (next: readonly Status[]) => {
-		if (edit !== undefined) void action.overlap((ctx) => edit.configure({ statuses: [...next] }, ctx));
 	};
 	const check = (key: "paused" | "archiveSessions", label: string, help?: string) => (
 		<Row help={help} label={label}>
@@ -121,61 +117,6 @@ export function BoardSettings({ workspace, held }: { workspace: WorkspaceId; hel
 			</Row>
 			{check("paused", t("pause"), t("pauseHelp"))}
 			{check("archiveSessions", t("archiveSessions"))}
-			<section className={styles.block}>
-				<h3>{t("columns")}</h3>
-				<p className={styles.quiet}>{t("columnsHelp")}</p>
-				{STAGES.map((stage) => {
-					const mine = statuses.filter((status) => status.stage === stage);
-					const columns = mine.filter((status) => status.id !== ABANDONED).length;
-					return (
-						<div className={styles.stage} key={stage}>
-							<span>
-								<span className={styles.stageDot} data-stage={stage} /> {t(`stage_${stage}`)}
-							</span>
-							<div>
-								{mine.map((status) => (
-									<span className={styles.columnName} key={status.id}>
-										<Text
-											disabled={off}
-											label={t("columnName")}
-											onDone={(name) => {
-												if (name.trim() !== "")
-													setStatuses(
-														statuses.map((each) =>
-															each.id === status.id ? { ...each, name: name.trim().slice(0, 60) } : each,
-														),
-													);
-											}}
-											value={status.name}
-										/>
-										{off || status.id === ABANDONED || columns === 1 ? null : (
-											<button
-												aria-label={t("removeFile", status.name)}
-												className={styles.iconButton}
-												onClick={() => setStatuses(statuses.filter((each) => each.id !== status.id))}
-												type="button"
-											>
-												<CloseSmallIcon />
-											</button>
-										)}
-									</span>
-								))}
-								{off ? null : (
-									<button
-										className={styles.textButton}
-										onClick={() =>
-											setStatuses([...statuses, { id: uuidv7(), name: t(`stage_${stage}`), stage }])
-										}
-										type="button"
-									>
-										{t("addColumn")}
-									</button>
-								)}
-							</div>
-						</div>
-					);
-				})}
-			</section>
 		</div>
 	);
 }

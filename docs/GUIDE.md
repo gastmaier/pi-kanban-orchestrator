@@ -8,11 +8,10 @@ work on its branch. The board merges and pushes nothing: agents do, when you ask
 
 ## Use
 
-1. Open **Kanbanestrator** (Home's tile, or Switch app).
-2. Press **Add a board** and pick a project, or **New project…** to make one for a folder with a git repository. The board
-   works on the project's folder.
+1. Open the **Board** thing (in Coding, from the place that holds it).
+2. Choose its folder when you make one; the columns are fixed.
 3. Press **Run agent** on an item, pick a preset or write your own prompt, or ask the orchestrator to make cards.
-4. **To do** collects what needs you: questions, reviews, stuck cards and your own cards. **Mark done** finishes a card. **Request changes** sends it back to its agent.
+4. The **Agent status** filter shows what needs you. **Mark done** finishes a card. **Request changes** sends it back to its agent.
 
 **Orchestrator**, at the top right of a board, is one agent for the whole board, in one session that goes on. Tell it what
 you want ("work through the backlog and tell me what came of it"), . It makes cards and works through them in **runs**: the board starts the cards, a few at once, and tells it
@@ -25,11 +24,7 @@ beside a line, or drag over several, to comment. Comments wait until you press *
 any other way) and go to the agent together. **Viewed** folds a file until it changes again. While an agent works, the page says when there is more to show. Files over 300 kB and binary ones are
 listed, not shown.
 
-**Inbox** has every request in Pi that waits for you, of cards or not, and answers them in place.
-
-The sidebar shows under each board what its agents are doing right now. **Other sessions** are those of no card.
-
-Drag the line beside the sidebar, the file list or an open card to resize it; double-click it to reset.
+Drag the line beside the file list or an open card to resize it; double-click it to reset.
 
 The arrow keys move between cards, Enter opens one, Escape closes it.
 
@@ -50,15 +45,12 @@ At most three agents of a board work at once; change the number above Working. S
 and the board starts them in the order of their column. **Queue all** does it for a whole column. A card that waits for you
 or for other cards gives its place to the next, so for a moment after your answer one more than the limit may work.
 
-Columns belong to a stage. Add more in the board's settings; what happens to a card depends on the stage alone.
-
 An agent that stops without offering its card or asking anything is reminded once. After that the card is **Stalled** and
 shows in To do.
 
 ## Settings of a board
 
-The board's instructions, folder, how many agents work at once, pause, whether finished sessions are archived, and its
-columns. A card's worktree goes
+The board's instructions, folder, how many agents work at once, pause, and whether finished sessions are archived. A card's worktree goes
 in `.worktrees` in the project, kept out of `git status`.
 
 ## Where agents run
@@ -98,7 +90,7 @@ status. An item closed or merged since shows under Done.
 
 `kanban` (`tools.kanban__progress()`), for every session at or below a place with a board:
 
-- `make`, `cards`, `card`, `create`, `edit`, `start`, `comment`, `attach`, `attachment`
+- `cards`, `card`, `create`, `edit`, `start`, `comment`, `attach`, `attachment`
 - in the board's orchestrator: `run`, `send-back`, `note` (a comment on lines), `answer`
 - on the card a session belongs to: `progress`, `ready`, `block`, `finish`
 

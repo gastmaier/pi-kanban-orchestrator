@@ -3,7 +3,7 @@
 
 import { contribute, defineFacet } from "@earendil-works/pi-roam/v1";
 import { WorkerRuntime } from "@earendil-works/pi-roam/v1/worker";
-import { type SessionObjects, thingHarness } from "@earendil-works/pi-roam/v1/worker/harness";
+import { thingHarness } from "@earendil-works/pi-roam/v1/worker/harness";
 import { BoardKind } from "./contract.ts";
 import { boardPlugin } from "./plugin.ts";
 import { isDone } from "./shared/cards.ts";
@@ -20,7 +20,6 @@ import {
 	create,
 	edit,
 	finish,
-	make,
 	progress,
 	ready,
 	start,
@@ -31,7 +30,7 @@ export default defineFacet((host, self) => {
 	serveCardAgent(host);
 	contribute(host, boardPlugin.id("section"), (part) => {
 		const session = part.registry(WorkerRuntime).value.session;
-		thingHarness(part, BoardKind, (things, objects) => {
+		thingHarness(part, BoardKind, (things) => {
 			const boards = things.flatMap((held) => {
 				const cards = held.ref.cards;
 				return cards === undefined ? [] : [cards];
@@ -62,7 +61,7 @@ export default defineFacet((host, self) => {
 				return undefined;
 			};
 			return {
-				tools: boardTools(objects.here).map((tool) => ({
+				tools: boardTools().map((tool) => ({
 					...tool,
 					execute: (async (...args: Parameters<typeof tool.execute>) => {
 						const id = (args[0] as { readonly board?: string }).board;
@@ -91,10 +90,9 @@ const DESCRIPTION =
 	"Kanban boards: plan work as cards people and agents share, start cards (each gets an agent in a git worktree of " +
 	"its own), and report on your own card.";
 
-function boardTools(here: SessionObjects["here"]) {
+function boardTools() {
 	const namespace = { name: NAMESPACE, description: DESCRIPTION, instructions: INSTRUCTIONS };
 	return [
-		make(here),
 		cards(),
 		card(),
 		create(),

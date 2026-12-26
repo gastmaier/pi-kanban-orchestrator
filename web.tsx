@@ -1,12 +1,9 @@
-// The plugin on the page: the app, the board as a view of its own (in Coding and anywhere else), the review form on
-// request cards and in the Inbox, and the tile on Home.
+// The plugin on the page: the board as a view (in Coding and anywhere else) and the review form on request cards.
 
 import { Markdown } from "@earendil-works/elanor-markdown/react";
 import { Button } from "@earendil-works/elanor-react";
-import { defineFacet, PI_WORKSPACE, Translations } from "@earendil-works/pi-roam/v1";
+import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import {
-	appView,
-	homePath,
 	type RequestFormProps,
 	requestForm,
 	type ThingSettingsProps,
@@ -17,14 +14,11 @@ import {
 	ViewColumn2Icon,
 } from "@earendil-works/pi-roam/v1/web";
 import { SessionParts } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type HomeTileProps, homePart, type PixelGlyph } from "@earendil-works/pi-roam/v1/web/home";
-import { useLayoutEffect, useState } from "react";
-import { BoardApp, BoardKind, BoardView, Review } from "./contract.ts";
+import { useState } from "react";
+import { BoardKind, BoardView, Review } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { cardParts } from "./web/card/card-view.tsx";
 import { actionsPart } from "./web/panel-actions.tsx";
-import { boardPlugin } from "./plugin.ts";
-import { BoardsApp } from "./web/app/app.tsx";
 import { Board } from "./web/app/board-page.tsx";
 import { type AppRoute, appRoute } from "./web/app/route.ts";
 import { BoardMake, BoardSettings } from "./web/board/settings.tsx";
@@ -33,14 +27,6 @@ import { BOARD_READ } from "./web/board-hold.ts";
 import { useT } from "./web/card-state.ts";
 
 export default defineFacet((_host, self) => {
-	appView(self, {
-		id: BoardApp,
-		title: messages.message("app"),
-		icon: ViewColumn2Icon,
-		component: BoardsApp,
-		route: appRoute,
-		settingsPiece: { kind: "settings" },
-	});
 	thingPage(self, BoardKind, {
 		title: messages.message("kindTitle"),
 		icon: ViewColumn2Icon,
@@ -59,7 +45,6 @@ export default defineFacet((_host, self) => {
 	});
 	self.contribute(SessionParts, [...cardParts, actionsPart]);
 	requestForm(self, Review, ReviewForm);
-	homePart(self, { slot: "tile", part: boardPlugin.id("app"), component: BoardTile });
 	self.contribute(Translations, messages.translations);
 });
 
@@ -127,7 +112,7 @@ function ReviewForm({ input, workspace, canAnswer, pending, answer }: ReviewProp
 					className={styles.link}
 					href={links.href(
 						{ kind: "thing", workspace, thing: input.board as never },
-						{ kind: "app", app: BoardApp, piece: ["~changes", input.card] },
+						{ kind: "piece", piece: ["~changes", input.card] },
 					)}
 				>
 					{t("seeChanges")}
@@ -136,7 +121,7 @@ function ReviewForm({ input, workspace, canAnswer, pending, answer }: ReviewProp
 					className={styles.link}
 					href={links.href(
 						{ kind: "thing", workspace, thing: input.board as never },
-						{ kind: "app", app: BoardApp, piece: ["~card", input.card] },
+						{ kind: "piece", piece: ["~card", input.card] },
 					)}
 				>
 					{t("card")} #{input.number}
@@ -144,30 +129,4 @@ function ReviewForm({ input, workspace, canAnswer, pending, answer }: ReviewProp
 			</div>
 		</div>
 	);
-}
-
-/** Three columns of different heights. */
-const GLYPH: PixelGlyph = {
-	columns: 5,
-	cells: [
-		[0, 0, "coral"],
-		[1, 0, "coral"],
-		[2, 0, "coral"],
-		[3, 0, "coral"],
-		[0, 2, "yellow"],
-		[1, 2, "yellow"],
-		[0, 4, "blue"],
-		[1, 4, "blue"],
-		[2, 4, "cyan"],
-	],
-};
-
-/** Home's tile, for whoever is present at Pi: the app shows what they may see. */
-function BoardTile({ onTile }: HomeTileProps) {
-	const title = useT()("app");
-	const here = useWorkspace(PI_WORKSPACE, ["info"]).kind === "ready";
-	useLayoutEffect(() => {
-		onTile(here ? { title, glyph: GLYPH, path: homePath([], BoardApp) } : null);
-	}, [onTile, here, title]);
-	return null;
 }
