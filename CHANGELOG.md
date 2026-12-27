@@ -7,6 +7,7 @@
 
 ### Added
 
+- Card agents are asked to follow the repository's style, in code, commit messages and pull request texts.
 - Run agent has presets that fill the prompt: Review and Resolve reviews for a pull request, Fix and Investigate for an
   issue.
 - Run agent and the first message to the orchestrator pick the workspace (project) the session is made in, so one

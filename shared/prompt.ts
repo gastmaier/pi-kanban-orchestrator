@@ -51,6 +51,8 @@ ${parts.join("\n")}
 ${files.length === 0 ? "" : `\nLook at the attachments first: pictures come with this message, and \`${TOOLS}__attachment\` opens any of them.\n`}
 ${project === undefined ? IN_PLACE : IN_WORKTREE(project)}
 
+Follow the repository's style: read its contributing notes and \`git log\`, and write code, commit messages and pull request texts like the ones already there.
+
 When you are done, test your work, then offer it with \`${TOOLS}__ready\`. If anything visible changed, attach screenshots: people judge the pictures. Say what you did and how you tested it, in a few sentences.
 If you can't go on, don't just stop: ask a person with \`pi__things__workspace__ask\`, or name the cards you have to wait for with \`${TOOLS}__block\`. If there turns out to be nothing to change, use \`${TOOLS}__finish\`.
 Tell people where you are with \`${TOOLS}__progress\` when you start a new part. \`api("${TOOLS}")\` lists every tool.`;
