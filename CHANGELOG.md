@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Fixed
+
+- An agent started in a project that hid the board can use its card: the board is switched on there first.
+
 ### Added
 
 - Run agent has presets that fill the prompt: Review and Resolve reviews for a pull request, Fix and Investigate for an

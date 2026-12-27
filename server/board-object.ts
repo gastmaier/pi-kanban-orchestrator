@@ -72,6 +72,7 @@ import { type Place, repoOf, workState } from "./git.ts";
 import { runOn } from "./machine.ts";
 import { parentOf } from "./places.ts";
 import { BoardStore, changeCard, firstInner, NO_ORCHESTRATOR, type StoredBoard, type StoredCard } from "./store.ts";
+import { showBoard } from "./reach.ts";
 
 type Root = Ctx<PiRoamPrincipal>;
 /** How often the orchestrator sends one card back before a person has to look. */
@@ -674,11 +675,14 @@ export function serveBoards(host: FacetHost<PiRoamPrincipal>): void {
 					let session = state === undefined || state.archived ? null : known;
 					const row = await boardNow(ctx);
 					if (session === null) {
+						const place = (asked as WorkspaceId | undefined) ?? row.workspace;
+						if (place !== row.workspace)
+							await runtime.value.host.root((root) => showBoard(root as never, board as never, place, root));
 						const made = await makeWorkspace(
 							things,
 							SessionWorkspace,
 							{
-								workspace: (asked as WorkspaceId | undefined) ?? row.workspace,
+								workspace: place,
 								name: "Orchestrator",
 								input: {
 									nameFromFirstMessage: false,

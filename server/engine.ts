@@ -5,7 +5,7 @@
 // on from there; each job looks at what exists before it makes or removes anything. One job runs per card at a time,
 // and one landing per repository.
 
-import type { FolderPath } from "@earendil-works/pi-roam/v1";
+import type { FolderPath, ThingId } from "@earendil-works/pi-roam/v1";
 import {
 	type Context,
 	type Ctx,
@@ -70,6 +70,7 @@ import {
 	type StoredCard,
 	type StoredRun,
 } from "./store.ts";
+import { showBoard } from "./reach.ts";
 
 /** More cards and boards than a Pi holds. */
 const MANY = 100_000;
@@ -473,11 +474,13 @@ class Engine {
 		const things = await root.get(Things, {});
 		if (card.body.session === null) {
 			const person = card.body.responsible?.person ?? board.owner;
+			const place = (workspaceOf(card.inner.description) as WorkspaceId | undefined) ?? board.workspace;
+			if (place !== board.workspace) await showBoard(root, at.board as ThingId, place, root);
 			const { workspace } = await makeWorkspace(
 				things,
 				SessionWorkspace,
 				{
-					workspace: (workspaceOf(card.inner.description) as WorkspaceId | undefined) ?? board.workspace,
+					workspace: place,
 					name: `#${card.body.number} ${card.body.title}`.slice(0, 200),
 					input: {
 						nameFromFirstMessage: false,
