@@ -2,6 +2,7 @@
 
 ### Fixed
 
+- Delete works on a card whose agent ran in another project.
 - An agent started in a project that hid the board can use its card: the board is switched on there first.
 
 ### Added

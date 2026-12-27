@@ -60,7 +60,7 @@ import {
 	worktreePath,
 } from "./git.ts";
 import { runOn } from "./machine.ts";
-import { parentOf } from "./places.ts";
+import { archiveSession } from "./places.ts";
 import {
 	BoardStore,
 	type Changed,
@@ -559,7 +559,7 @@ class Engine {
 			if (work) left = `Its work is on the branch ${place.branch}.`;
 		}
 		if (board.config.archiveSessions && row.body.session !== null)
-			await this.#archiveSession(row.body.session, root);
+			await archiveSession(row.body.session, root);
 		await changeCard(
 			store,
 			at,
@@ -602,7 +602,7 @@ class Engine {
 			if (keepBranch) left = ` Its work is on the branch ${place.branch}.`;
 			else if (work === "discard" && state.tip !== "") left = ` Its last commit was ${state.tip}.`;
 		}
-		if (session !== null) await this.#archiveSession(session, root);
+		if (session !== null) await archiveSession(session, root);
 		await changeCard(
 			store,
 			at,
@@ -662,13 +662,6 @@ class Engine {
 			if (setting.conversation !== main && setting.location && inside(setting.location.folder))
 				await configure.moveLocation({ conversation: setting.conversation, location: null }, root);
 		await configure.moveLocation({ conversation: main, location: to }, root);
-	}
-
-	async #archiveSession(session: SessionId, root: Root): Promise<void> {
-		const parent = await parentOf(session, root);
-		if (parent === undefined) return;
-		const move = withTicks(await root.get(Workspace, { workspace: parent }), "move");
-		await move?.archiveWorkspace({ workspace: session, archived: true }, root);
 	}
 
 	/** Follows the cards' sessions: running or not, asking or not, and agents that stop without a word. */

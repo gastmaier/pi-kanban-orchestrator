@@ -70,7 +70,7 @@ import { itemOf } from "../sources/items.ts";
 import { machineOf, readSources, SourcesStore } from "../sources/server.ts";
 import { type Place, repoOf, workState } from "./git.ts";
 import { runOn } from "./machine.ts";
-import { parentOf } from "./places.ts";
+import { archiveSession, parentOf } from "./places.ts";
 import { BoardStore, changeCard, firstInner, NO_ORCHESTRATOR, type StoredBoard, type StoredCard } from "./store.ts";
 import { showBoard } from "./reach.ts";
 
@@ -908,8 +908,8 @@ export function serveBoards(host: FacetHost<PiRoamPrincipal>): void {
 					if (!body.archived && session !== null)
 						await runtime.value.host.root(async (root) => {
 							await (await root.get(SessionControl, { session })).stop({}, root).catch(() => undefined);
-							const move = withTicks(await root.get(Workspace, { workspace }), "move");
-							await move?.archiveWorkspace({ workspace: session, archived: true }, root);
+							// The session's own place: the board's, or the one picked for it.
+							await archiveSession(session, root);
 						}, ctx);
 					// Cards waiting for it wait no longer.
 					for (const other of await store.cardsNow({ board }, ctx))
